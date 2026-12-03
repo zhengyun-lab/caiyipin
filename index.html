@@ -1736,9 +1736,7 @@ VIEWS.about = function () {
     '清除浏览器数据、微信清理缓存、换设备都会导致数据消失，定期导出备份是唯一的保命手段。' +
     '内置菜库只含菜名与自编标签，不含任何菜谱描述、做法或图片。</div>';
 
-  b += '<div class="sec">危险操作</div>';
-  b += '<button class="btn btn--danger-ghost btn--block" data-act="wipe-all">清空全部数据</button>';
-  b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:10px">返回</button>';
+  b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:16px">返回</button>';
   b += '</div>';
   return { title: '关于', back: true, body: b, tab: null };
 };
@@ -2211,25 +2209,6 @@ var ACTIONS = {
       if (v == null) return;
       if (!String(v).trim()) { UI.toast('内容是空的'); return; }
       doImport(String(v));
-    });
-  },
-
-  'wipe-all': function () {
-    UI.confirm({
-      title: '清空全部数据？',
-      message: '所有方案、条目、历史都会被删除，<b>无法恢复</b>。清空前建议先导出一份备份。',
-      ok: '继续', danger: true
-    }).then(function (yes) {
-      if (!yes) return;
-      UI.confirm({
-        title: '真的确定？', message: '这是最后一次确认。', ok: '清空', danger: true
-      }).then(function (yes2) {
-        if (!yes2) return;
-        STORE.replaceAll({ schemes: [], items: [], records: [] });
-        SESSION.schemeId = null;
-        UI.toast('已清空');
-        ROUTER.resetRoot('gate');
-      });
     });
   }
 };
