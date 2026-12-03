@@ -62,6 +62,8 @@ h1,h2,h3,p{margin:0}
 }
 .appbar__title small{display:block; font-size:11px; font-weight:500; color:var(--muted); margin-top:1px; letter-spacing:0}
 .appbar__spacer{width:40px; flex:0 0 auto}
+.appbar__brand{width:40px; height:40px; flex:0 0 auto; display:grid; place-items:center}
+.appbar__brand svg{width:28px; height:28px; display:block}
 .appbar__action{
   flex:0 0 auto; height:34px; padding:0 12px; border:0; border-radius:11px;
   background:var(--surface-2); color:var(--ink-2); font-size:13px; font-weight:600;
@@ -435,7 +437,7 @@ var K = (function () {
   return {
     STORAGE_KEY: 'caiyipin.data',
     SCHEMA_VERSION: 1,
-    APP_VERSION: '1.0.0',
+    APP_VERSION: '1.0.1',
     MAX_DRAFT: 6,
     MAX_RECORDS: 10,
     MAX_SCHEMES: 20,
@@ -1102,6 +1104,7 @@ var ROUTER = (function () {
 
 /* ================= [07] 图标 ================= */
 var ICO = {
+  brand: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#7F9C96"/><circle cx="5.4" cy="6" r=".7" fill="#F5F2EC" opacity=".55"/><circle cx="18.7" cy="16.8" r=".65" fill="#F5F2EC" opacity=".5"/><path d="M5 11.2h14a7 7 0 0 1-14 0Z" fill="#F5F2EC"/><g stroke="#F5F2EC" stroke-width="1.35" stroke-linecap="round" fill="none"><path d="M9 7.7c0-1.5 1.1-2 1.1-3.3"/><path d="M12.3 7.7c0-1.5 1.1-2 1.1-3.3"/><path d="M15.6 7.7c0-1.5 1.1-2 1.1-3.3"/></g></svg>',
   back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   bowl: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0Z"/><path d="M9 7.2c0-1.1.9-1.5.9-2.6"/><path d="M13.2 7.2c0-1.1.9-1.5.9-2.6"/></svg>',
   clock: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3.2 2"/></svg>',
@@ -1404,10 +1407,9 @@ VIEWS.picker = function (p) {
       '</button>';
   });
   b += '</div>';
-  b += '<div class="cta"><div class="btnrow">' +
-    '<button class="btn" data-act="picker-add"' + (sel ? '' : ' disabled') + '>加入选餐</button>' +
-    '<button class="btn btn--ghost" data-act="picker-again">再次选择</button>' +
-    '</div></div>';
+  b += '<div class="cta">' +
+    '<button class="btn btn--block" data-act="picker-add"' + (sel ? '' : ' disabled') + '>加入选餐</button>' +
+    '</div>';
   b += '</div>';
   return { title: '手动选', sub: '点选后加入', back: true, body: b, tab: null };
 };
@@ -1427,10 +1429,7 @@ VIEWS.random = function (p) {
 
   b += '<div class="cta" style="margin-top:18px">';
   b += '<button class="btn btn--block" data-act="rand-add">加入选餐</button>';
-  b += '<div class="btnrow" style="margin-top:10px">' +
-    '<button class="btn btn--ghost" data-act="rand-again">随机另一个</button>' +
-    '<button class="btn btn--line" data-act="back">先不加</button>' +
-    '</div>';
+  b += '<button class="btn btn--ghost btn--block" data-act="rand-again" style="margin-top:10px">随机另一个</button>';
   if (isLib) {
     b += '<button class="btn btn--line btn--block" data-act="rand-save" style="margin-top:10px">同时存入本方案</button>';
   }
@@ -2020,9 +2019,6 @@ var ACTIONS = {
   'pick-one': function (ds) {
     ROUTER.replace('picker', { schemeId: SESSION.schemeId, sel: ds.id });
   },
-  'picker-again': function () {
-    ROUTER.replace('picker', { schemeId: SESSION.schemeId, sel: null });
-  },
   'picker-add': function () {
     var p = ROUTER.top().params;
     var it = M.Item.get(p.sel);
@@ -2256,12 +2252,12 @@ var APP = (function () {
       var h = '';
       h += spec.back
         ? '<button class="appbar__btn" data-act="back" aria-label="返回">' + ICO.back + '</button>'
-        : '<span class="appbar__spacer"></span>';
+        : '<span class="appbar__brand" aria-hidden="true">' + ICO.brand + '</span>';
       h += '<div class="appbar__title">' + U.esc(spec.title) +
         (spec.sub ? '<small>' + U.esc(spec.sub) + '</small>' : '') + '</div>';
       h += spec.action
         ? '<button class="appbar__action" data-act="' + spec.action.act + '">' + U.esc(spec.action.label) + '</button>'
-        : '<span class="appbar__spacer"></span>';
+        : '';
       bar.innerHTML = h;
     }
 
