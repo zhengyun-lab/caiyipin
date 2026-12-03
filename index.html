@@ -1,0 +1,2438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>菜一品</title>
+<meta name="description" content="随机选餐，凑齐一顿。离线可用，数据只存在本机。">
+<meta name="theme-color" content="#F5F2EC">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="菜一品">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png">
+<style>
+/* ============ 设计令牌 ============ */
+:root{
+  --bg:#F5F2EC; --surface:#FCFAF6; --surface-2:#EFEAE1; --surface-3:#E7E0D5;
+  --ink:#3D3934; --ink-2:#6B645C; --muted:#948C82; --line:#E4DED3;
+  --accent:#7F9C96; --accent-ink:#4F6F69; --accent-soft:#E1EAE6;
+  --pink:#C8A6A2; --sand:#C8B49B; --danger:#B27C77; --danger-soft:#F3E5E3;
+  --gold:#B9A26F; --gold-soft:#F6EFDD;
+  --r:16px; --r-lg:22px;
+  --shadow:0 6px 20px rgba(90,80,70,.07);
+  --shadow-up:0 -6px 24px rgba(90,80,70,.08);
+  --dot:radial-gradient(circle at 1px 1px, rgba(127,156,150,.18) 1px, transparent 0);
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",sans-serif;
+  --tabh:58px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0;padding:0}
+body{
+  font-family:var(--font); background:var(--bg); color:var(--ink);
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  overflow:hidden; overscroll-behavior:none; font-size:15px; line-height:1.45;
+}
+button,input,textarea,select{font-family:inherit; font-size:inherit; color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+
+/* ============ 外壳 ============ */
+#app{position:fixed; inset:0; display:flex; flex-direction:column; background:var(--bg)}
+#appbar{
+  position:relative; z-index:5; flex:0 0 auto;
+  padding:calc(env(safe-area-inset-top) + 6px) 10px 6px;
+  display:flex; align-items:center; gap:4px; min-height:52px;
+  background:linear-gradient(to bottom,var(--bg) 72%,rgba(245,242,236,0));
+}
+#appbar.is-empty{min-height:calc(env(safe-area-inset-top) + 10px)}
+.appbar__btn{
+  width:40px; height:40px; flex:0 0 auto; border:0; border-radius:12px;
+  background:transparent; color:var(--ink-2); display:grid; place-items:center;
+  transition:background .15s;
+}
+.appbar__btn:active{background:var(--surface-2)}
+.appbar__title{
+  flex:1 1 auto; min-width:0; font-size:17px; font-weight:600; letter-spacing:.01em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.appbar__title small{display:block; font-size:11px; font-weight:500; color:var(--muted); margin-top:1px; letter-spacing:0}
+.appbar__spacer{width:40px; flex:0 0 auto}
+.appbar__action{
+  flex:0 0 auto; height:34px; padding:0 12px; border:0; border-radius:11px;
+  background:var(--surface-2); color:var(--ink-2); font-size:13px; font-weight:600;
+}
+.appbar__action:active{background:var(--surface-3)}
+
+#screen{
+  flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;
+  padding:2px 16px calc(20px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:contain;
+}
+#tabbar{
+  flex:0 0 auto; display:none; align-items:stretch;
+  background:var(--surface); border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:var(--shadow-up);
+}
+#tabbar.is-on{display:flex}
+.tab{
+  flex:1 1 0; border:0; background:transparent; padding:7px 0 6px;
+  display:flex; flex-direction:column; align-items:center; gap:2px;
+  color:var(--muted); font-size:10.5px; font-weight:600; letter-spacing:.02em;
+}
+.tab svg{width:21px; height:21px; display:block}
+.tab.is-on{color:var(--accent-ink)}
+.tab:active{opacity:.65}
+
+/* ============ 通用 ============ */
+.page{padding-top:4px; display:flex; flex-direction:column; min-height:100%}
+.page>*{flex:0 0 auto}
+.page--tight{padding-top:0}
+.sec{margin:24px 0 10px; display:flex; align-items:center; gap:7px; font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.06em}
+.sec::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--accent); opacity:.55; flex:0 0 auto}
+.sec__extra{margin-left:auto; font-weight:500; letter-spacing:0; font-size:12px}
+.hint{font-size:12px; color:var(--muted); line-height:1.6}
+.hint--pad{padding:2px 4px 0}
+.mono{font-variant-numeric:tabular-nums}
+
+.card{background:var(--surface); border-radius:var(--r-lg); padding:16px; box-shadow:var(--shadow); border:1px solid rgba(120,105,90,.05)}
+.card--flat{box-shadow:none; border:1px solid var(--line)}
+.card--dot{background-image:var(--dot); background-size:16px 16px}
+
+.list{display:flex; flex-direction:column; gap:9px}
+
+.row{
+  display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
+  padding:13px 14px; color:inherit; transition:transform .12s, border-color .15s, background .15s;
+}
+.row:active{transform:scale(.985)}
+.row.is-on{border-color:var(--accent); background:var(--accent-soft)}
+.row.is-off{opacity:.55}
+.row--btn{border-style:solid}
+.row__body{flex:1 1 auto; min-width:0}
+.row__title{font-size:15px; font-weight:600; display:flex; align-items:center; gap:6px; min-width:0}
+.row__title span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.row__sub{font-size:12px; color:var(--muted); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.row__meta{flex:0 0 auto; display:flex; align-items:center; gap:6px}
+.row__chev{flex:0 0 auto; color:var(--muted); opacity:.7; display:grid; place-items:center}
+.row__num{flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:var(--surface-2); color:var(--ink-2); font-size:11px; font-weight:700; display:grid; place-items:center}
+
+.chip{
+  display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px;
+  background:var(--surface-2); color:var(--ink-2); font-size:11px; font-weight:600;
+  white-space:nowrap; flex:0 0 auto;
+}
+.chip--accent{background:var(--accent-soft); color:var(--accent-ink)}
+.chip--new{background:var(--gold-soft); color:#8A7440}
+.chip--off{background:var(--surface-3); color:var(--muted)}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  height:46px; padding:0 18px; border:0; border-radius:14px;
+  background:var(--accent); color:#fff; font-size:15px; font-weight:600;
+  transition:transform .1s, opacity .15s;
+}
+.btn:active{transform:scale(.975)}
+.btn[disabled]{opacity:.4; pointer-events:none}
+.btn--ghost{background:var(--surface-2); color:var(--ink)}
+.btn--line{background:transparent; border:1px solid var(--line); color:var(--ink-2)}
+.btn--danger{background:var(--danger)}
+.btn--danger-ghost{background:var(--danger-soft); color:#8E534E}
+.btn--sm{height:34px; padding:0 13px; border-radius:11px; font-size:13px}
+.btn--block{display:flex; width:100%}
+.btn--icon{width:46px; padding:0}
+
+.btnrow{display:flex; gap:10px}
+.btnrow>*{flex:1 1 0}
+
+.cta{position:sticky; bottom:-2px; z-index:3; margin-top:auto; padding:14px 0 4px;
+  background:linear-gradient(to top,var(--bg) 72%,rgba(245,242,236,0))}
+.cta--static{position:static; background:none; margin-top:20px}
+.cta .btn{box-shadow:0 8px 20px rgba(79,111,105,.22)}
+
+.empty{padding:44px 22px; text-align:center; color:var(--muted)}
+.empty__art{width:96px; height:96px; margin:0 auto 16px; border-radius:26px; background-image:var(--dot); background-size:14px 14px; background-color:var(--surface-2); display:grid; place-items:center}
+.empty__art svg{width:44px; height:44px; color:var(--accent); opacity:.7}
+.empty__t{font-size:14px; font-weight:600; color:var(--ink-2)}
+.empty__d{font-size:12.5px; margin-top:6px; line-height:1.7}
+
+.banner{
+  display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:14px;
+  background:var(--gold-soft); color:#7A6535; font-size:12.5px; line-height:1.55; margin-bottom:14px;
+}
+.banner--warn{background:var(--danger-soft); color:#8E534E}
+.banner--info{background:var(--accent-soft); color:var(--accent-ink)}
+.banner__x{margin-left:auto; border:0; background:transparent; color:inherit; opacity:.6; font-size:16px; line-height:1; padding:0 2px}
+
+/* 草稿 */
+.draft{display:flex; flex-direction:column; gap:8px}
+.draft__item{display:flex; align-items:center; gap:11px; padding:11px 10px 11px 12px; background:var(--surface); border:1px solid var(--line); border-radius:14px}
+.draft__idx{width:23px; height:23px; flex:0 0 auto; border-radius:50%; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:700; display:grid; place-items:center}
+.draft__name{flex:1 1 auto; min-width:0; font-size:14.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.draft__del{width:30px; height:30px; flex:0 0 auto; border:0; border-radius:9px; background:transparent; color:var(--muted); display:grid; place-items:center}
+.draft__del:active{background:var(--danger-soft); color:var(--danger)}
+
+.counter{display:flex; align-items:center; gap:8px}
+.counter__bar{flex:1 1 auto; height:5px; border-radius:3px; background:var(--surface-3); overflow:hidden}
+.counter__fill{height:100%; background:var(--accent); border-radius:3px; transition:width .25s}
+.counter__t{font-size:11.5px; font-weight:700; color:var(--ink-2); white-space:nowrap}
+
+/* 三种方式 */
+.ways{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.way{
+  border:1px solid var(--line); background:var(--surface); border-radius:var(--r);
+  padding:14px 12px; display:flex; flex-direction:column; gap:5px; text-align:left; color:inherit;
+  transition:transform .12s, border-color .15s;
+}
+.way:active{transform:scale(.975)}
+.way--wide{grid-column:1 / -1; flex-direction:row; align-items:center; gap:12px}
+.way__ic{width:32px; height:32px; border-radius:10px; background:var(--accent-soft); color:var(--accent-ink); display:grid; place-items:center; flex:0 0 auto}
+.way__t{font-size:14px; font-weight:700}
+.way__d{font-size:11.5px; color:var(--muted); line-height:1.45}
+.way__body{min-width:0; flex:1 1 auto}
+
+/* 随机结果 */
+.draw{
+  position:relative; overflow:hidden; border-radius:26px; padding:34px 20px 30px; text-align:center;
+  background:var(--surface); border:1px solid var(--line); box-shadow:var(--shadow);
+  background-image:var(--dot); background-size:16px 16px;
+}
+.draw__tag{display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:700}
+.draw__name{font-size:30px; font-weight:700; letter-spacing:.01em; margin:14px 0 8px; line-height:1.25; word-break:break-word}
+.draw__sub{font-size:12.5px; color:var(--muted)}
+.draw__chips{display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:14px}
+.draw.is-pop{animation:drawPop .34s cubic-bezier(.2,.9,.25,1.2)}
+
+/* 表单 */
+.field{margin-bottom:18px}
+.field__label{display:block; font-size:12px; font-weight:700; color:var(--ink-2); margin-bottom:9px; letter-spacing:.02em}
+.input{
+  width:100%; height:46px; border:1px solid var(--line); border-radius:12px; background:var(--surface);
+  padding:0 14px; color:var(--ink); font-size:16px; outline:none; transition:border-color .15s, box-shadow .15s;
+}
+.input:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+textarea.input{height:120px; padding:12px 14px; line-height:1.55; resize:vertical; font-size:15px}
+.input::placeholder{color:#B5AEA4}
+.seg{display:flex; gap:4px; background:var(--surface-2); padding:4px; border-radius:13px}
+.seg button{flex:1 1 0; height:36px; border:0; border-radius:10px; background:transparent; color:var(--ink-2); font-size:13.5px; font-weight:600}
+.seg button.is-on{background:var(--surface); color:var(--accent-ink); box-shadow:0 1px 3px rgba(90,80,70,.12)}
+.tags{display:flex; flex-wrap:wrap; gap:7px}
+.tag{
+  height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line);
+  background:var(--surface); color:var(--ink-2); font-size:12.5px; font-weight:600;
+}
+.tag.is-on{background:var(--accent); border-color:var(--accent); color:#fff}
+.tagpick{display:flex; flex-wrap:wrap; gap:7px}
+.switch{position:relative; width:44px; height:26px; flex:0 0 auto; border-radius:13px; border:0; background:var(--surface-3); transition:background .2s}
+.switch::after{content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.16); transition:transform .2s}
+.switch.is-on{background:var(--accent)}
+.switch.is-on::after{transform:translateX(18px)}
+
+/* 搜索与筛选 */
+.searchbar{position:relative; margin-bottom:10px}
+.searchbar .input{padding-left:38px; height:42px}
+.searchbar svg{position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none}
+.filters{display:flex; gap:7px; overflow-x:auto; padding:2px 0 10px; -webkit-overflow-scrolling:touch; scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters .tag{flex:0 0 auto; height:29px; font-size:12px}
+
+/* 设置组 */
+.groups{display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden}
+.group{display:flex; align-items:center; gap:13px; padding:15px 15px; border:0; background:transparent; text-align:left; color:inherit; width:100%}
+.group+.group{border-top:1px solid var(--line)}
+.group:active{background:var(--surface-2)}
+.group__ic{width:34px; height:34px; flex:0 0 auto; border-radius:11px; display:grid; place-items:center; background:var(--surface-2); color:var(--ink-2)}
+.group__t{flex:1 1 auto; font-size:14.5px; font-weight:600}
+.group__d{font-size:11.5px; color:var(--muted); margin-top:2px}
+
+/* 浮层 */
+#overlay{position:fixed; inset:0; z-index:60; display:none}
+#overlay.is-on{display:block}
+.mask{position:absolute; inset:0; background:rgba(48,42,36,.34); animation:fade .18s ease-out}
+.dialog{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(346px,88vw); background:var(--surface); border-radius:20px;
+  padding:22px 20px 16px; box-shadow:0 22px 60px rgba(60,50,40,.24);
+  animation:pop .2s cubic-bezier(.2,.9,.3,1.1);
+}
+.dialog__t{font-size:16.5px; font-weight:700; margin-bottom:9px}
+.dialog__m{font-size:13.5px; color:var(--ink-2); line-height:1.68; word-break:break-word}
+.dialog__m b{color:var(--ink)}
+.dialog__acts{display:flex; flex-direction:column; gap:8px; margin-top:20px}
+.dialog__acts .btn{height:44px}
+.dialog__x{position:absolute; right:12px; top:12px; width:30px; height:30px; border:0; border-radius:9px; background:transparent; color:var(--muted); font-size:18px; line-height:1}
+.sheet{
+  position:absolute; left:0; right:0; bottom:0; max-height:88%;
+  background:var(--surface); border-radius:24px 24px 0 0;
+  padding:6px 16px calc(16px + env(safe-area-inset-bottom));
+  animation:up .26s cubic-bezier(.2,.85,.25,1); overflow-y:auto; box-shadow:0 -10px 40px rgba(60,50,40,.16);
+}
+.sheet__grip{width:38px; height:4px; border-radius:2px; background:var(--line); margin:7px auto 14px}
+.sheet__t{font-size:15.5px; font-weight:700; margin-bottom:12px; text-align:center}
+.sheet__list{display:flex; flex-direction:column; gap:8px; margin-bottom:8px}
+.toast{
+  position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  max-width:82vw; background:rgba(57,53,48,.95); color:#F8F5F0; font-size:13px; font-weight:500;
+  padding:10px 16px; border-radius:12px; z-index:90; animation:toastIn .22s ease-out;
+  box-shadow:0 8px 24px rgba(60,50,40,.28); text-align:center; line-height:1.5;
+}
+.toast.is-out{animation:toastOut .22s ease-in forwards}
+
+.stat{display:flex; gap:8px; margin-bottom:14px}
+.stat__c{flex:1 1 0; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 8px; text-align:center}
+.stat__n{font-size:19px; font-weight:700; color:var(--accent-ink); font-variant-numeric:tabular-nums}
+.stat__l{font-size:11px; color:var(--muted); margin-top:2px}
+
+.kv{display:flex; justify-content:space-between; gap:12px; padding:10px 0; font-size:13px}
+.kv+.kv{border-top:1px solid var(--line)}
+.kv__k{color:var(--muted)}
+.kv__v{font-weight:600; text-align:right}
+
+.rec{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:13px 14px}
+.rec__head{display:flex; align-items:center; gap:8px; margin-bottom:9px}
+.rec__time{font-size:12px; color:var(--muted); font-weight:600}
+.rec__n{margin-left:auto; font-size:11px; font-weight:700; color:var(--accent-ink); background:var(--accent-soft); padding:2px 8px; border-radius:999px}
+.rec__items{display:flex; flex-wrap:wrap; gap:6px}
+.rec__item{display:inline-flex; align-items:center; gap:5px; height:27px; padding:0 10px; border-radius:9px; background:var(--surface-2); font-size:12.5px; font-weight:600; color:var(--ink-2)}
+.rec__item i{width:5px; height:5px; border-radius:50%; background:var(--gold); flex:0 0 auto}
+.rec__item.is-custom i{background:var(--accent)}
+
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-46%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:translateY(0);opacity:1}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes toastOut{to{opacity:0;transform:translate(-50%,8px)}}
+@keyframes drawPop{0%{transform:scale(.94);opacity:.4}60%{transform:scale(1.015)}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="appbar"></header>
+  <main id="screen"></main>
+  <nav id="tabbar"></nav>
+</div>
+<div id="overlay"></div>
+<script>
+"use strict";
+/* ================= [00] 内置菜库 v1.1（365 条，仅含菜名与自编标签） ================= */
+var BUILTIN_LIB = /*INJECT*/
+(function(){
+var META={"version":"1.1","count":365,"tagVocabulary":{"口味":["不辣","五香","咖喱","咸鲜","孜然","微辣","椒盐","清淡","甜","糖醋","蒜香","辣","酱香","酸甜","酸辣","香辣","麻辣"],"食材":["海鲜","混合","牛肉","猪肉","米饭","羊肉","蔬菜","蛋类","豆制品","面食","鱼虾","鸡肉","鸭肉"],"场景":["下饭","主食","凉菜","夜宵","宴客","小吃","快手","早餐","汤羹","甜品","素菜"]}};
+var D=[
+{n:"西红柿炒鸡蛋",c:"家常菜",t:["酸甜","蛋类","下饭"]},{n:"青椒土豆丝",c:"家常菜",t:["清淡","蔬菜","快手"]},{n:"红烧排骨",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"可乐鸡翅",c:"家常菜",t:["甜","鸡肉","下饭"]},
+{n:"糖醋里脊",c:"家常菜",t:["糖醋","猪肉","下饭"]},{n:"韭菜炒鸡蛋",c:"家常菜",t:["咸鲜","蛋类","快手"]},{n:"清炒西兰花",c:"家常菜",t:["清淡","蔬菜","素菜"]},{n:"香菇青菜",c:"家常菜",t:["清淡","蔬菜","素菜"]},
+{n:"土豆炖牛肉",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"萝卜炖牛腩",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"肉末茄子",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"红烧肉",c:"家常菜",t:["咸鲜","猪肉","下饭"]},
+{n:"家常豆腐",c:"家常菜",t:["咸鲜","豆制品","下饭"]},{n:"蒜苔炒肉",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"青椒肉丝",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"洋葱炒鸡蛋",c:"家常菜",t:["咸鲜","蛋类","快手"]},
+{n:"黄瓜炒鸡蛋",c:"家常菜",t:["清淡","蛋类","快手"]},{n:"苦瓜炒蛋",c:"家常菜",t:["清淡","蛋类","快手"]},{n:"香干炒肉",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"芹菜炒香干",c:"家常菜",t:["清淡","豆制品","素菜"]},
+{n:"手撕包菜",c:"家常菜",t:["酸辣","蔬菜","下饭"]},{n:"醋溜白菜",c:"家常菜",t:["酸甜","蔬菜","下饭"]},{n:"红烧茄子",c:"家常菜",t:["咸鲜","蔬菜","下饭"]},{n:"红烧鸡腿",c:"家常菜",t:["咸鲜","鸡肉","下饭"]},
+{n:"红烧鸡翅",c:"家常菜",t:["咸鲜","鸡肉","下饭"]},{n:"啤酒鸭",c:"家常菜",t:["咸鲜","鸭肉","下饭"]},{n:"黄焖鸡",c:"家常菜",t:["咸鲜","鸡肉","下饭"]},{n:"地锅鸡",c:"家常菜",t:["咸鲜","鸡肉","下饭"]},
+{n:"农家一碗香",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"蒜蓉炒青菜",c:"家常菜",t:["蒜香","蔬菜","素菜"]},{n:"清炒油麦菜",c:"家常菜",t:["清淡","蔬菜","素菜"]},{n:"清炒上海青",c:"家常菜",t:["清淡","蔬菜","素菜"]},
+{n:"蒜蓉茼蒿",c:"家常菜",t:["蒜香","蔬菜","素菜"]},{n:"蚝油生菜",c:"家常菜",t:["咸鲜","蔬菜","快手"]},{n:"蚝油西兰花",c:"家常菜",t:["咸鲜","蔬菜","快手"]},{n:"香菇油菜",c:"家常菜",t:["咸鲜","蔬菜","素菜"]},
+{n:"葱爆牛肉",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"芹菜炒牛肉",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"土豆烧牛肉",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"番茄牛腩",c:"家常菜",t:["酸甜","牛肉","下饭"]},
+{n:"红烧牛腩",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"金针菇肥牛",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"肥牛卷炒青椒",c:"家常菜",t:["咸鲜","牛肉","下饭"]},{n:"白菜五花肉炖粉丝",c:"家常菜",t:["咸鲜","猪肉","下饭"]},
+{n:"砂锅白菜粉丝",c:"家常菜",t:["咸鲜","蔬菜","下饭"]},{n:"砂锅豆腐",c:"家常菜",t:["咸鲜","豆制品","下饭"]},{n:"砂锅丸子",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"肉末蒸蛋",c:"家常菜",t:["咸鲜","蛋类","快手"]},
+{n:"鸡蛋羹",c:"家常菜",t:["清淡","蛋类","快手"]},{n:"蒜泥白肉",c:"家常菜",t:["咸鲜","猪肉","凉菜"]},{n:"葱烧豆腐",c:"家常菜",t:["咸鲜","豆制品","下饭"]},{n:"鱼香豆腐",c:"家常菜",t:["酸甜","豆制品","下饭"]},
+{n:"腐竹炒肉",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"韭菜炒肉丝",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"香煎莲藕肉饼",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"炸茄盒",c:"家常菜",t:["咸鲜","猪肉","小吃"]},
+{n:"烤茄子",c:"家常菜",t:["蒜香","蔬菜","素菜"]},{n:"红烧鸡腿炖土豆",c:"家常菜",t:["咸鲜","鸡肉","下饭"]},{n:"栗子烧鸡",c:"家常菜",t:["咸鲜","鸡肉","下饭"]},{n:"蜜汁烤鸡",c:"家常菜",t:["甜","鸡肉","宴客"]},
+{n:"酱大骨",c:"家常菜",t:["酱香","猪肉","宴客"]},{n:"红烧鸭血",c:"家常菜",t:["咸鲜","鸭肉","下饭"]},{n:"笋干红烧肉",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"腐乳红烧肉",c:"家常菜",t:["咸鲜","猪肉","下饭"]},
+{n:"洋葱炒肉",c:"家常菜",t:["咸鲜","猪肉","下饭"]},{n:"白菜炖豆腐",c:"家常菜",t:["清淡","豆制品","汤羹"]},{n:"茄子烧豆腐",c:"家常菜",t:["咸鲜","豆制品","下饭"]},{n:"凉拌藕片",c:"家常菜",t:["酸甜","蔬菜","凉菜"]},
+{n:"蒜蓉粉丝蒸扇贝",c:"家常菜",t:["蒜香","海鲜","宴客"]},{n:"酸辣土豆丝",c:"川菜",t:["酸辣","蔬菜","下饭"]},{n:"鱼香肉丝",c:"川菜",t:["酸甜","猪肉","下饭"]},{n:"宫保鸡丁",c:"川菜",t:["香辣","鸡肉","下饭"]},
+{n:"麻婆豆腐",c:"川菜",t:["麻辣","豆制品","下饭"]},{n:"水煮肉片",c:"川菜",t:["麻辣","猪肉","下饭"]},{n:"回锅肉",c:"川菜",t:["咸鲜","猪肉","下饭"]},{n:"干煸四季豆",c:"川菜",t:["麻辣","蔬菜","下饭"]},
+{n:"鱼香茄子",c:"川菜",t:["酸甜","蔬菜","下饭"]},{n:"蚂蚁上树",c:"川菜",t:["香辣","猪肉","下饭"]},{n:"水煮牛肉",c:"川菜",t:["麻辣","牛肉","下饭"]},{n:"酸汤肥牛",c:"川菜",t:["酸辣","牛肉","下饭"]},
+{n:"毛血旺",c:"川菜",t:["麻辣","混合","宴客"]},{n:"辣子鸡",c:"川菜",t:["辣","鸡肉","下饭"]},{n:"酸菜鱼",c:"川菜",t:["酸辣","鱼虾","下饭"]},{n:"水煮鱼",c:"川菜",t:["麻辣","鱼虾","下饭"]},
+{n:"口水鸡",c:"川菜",t:["麻辣","鸡肉","凉菜"]},{n:"夫妻肺片",c:"川菜",t:["麻辣","牛肉","凉菜"]},{n:"泡椒凤爪",c:"川菜",t:["酸辣","鸡肉","小吃"]},{n:"藤椒鱼",c:"川菜",t:["麻辣","鱼虾","下饭"]},
+{n:"干锅牛蛙",c:"川菜",t:["香辣","海鲜","宴客"]},{n:"水煮毛肚",c:"川菜",t:["麻辣","牛肉","下饭"]},{n:"火爆腰花",c:"川菜",t:["咸鲜","猪肉","下饭"]},{n:"虎皮青椒",c:"川菜",t:["微辣","蔬菜","下饭"]},
+{n:"虎皮青椒酿肉",c:"川菜",t:["微辣","猪肉","下饭"]},{n:"担担面",c:"川菜",t:["麻辣","面食","主食"]},{n:"红油抄手",c:"川菜",t:["麻辣","面食","小吃"]},{n:"麻辣烫",c:"川菜",t:["麻辣","面食","小吃"]},
+{n:"钟水饺",c:"川菜",t:["麻辣","面食","小吃"]},{n:"豆瓣鱼",c:"川菜",t:["香辣","鱼虾","下饭"]},{n:"青花椒鱼",c:"川菜",t:["麻辣","鱼虾","下饭"]},{n:"麻婆脑花",c:"川菜",t:["麻辣","猪肉","下饭"]},
+{n:"白切鸡",c:"粤菜",t:["清淡","鸡肉","宴客"]},{n:"豉汁蒸排骨",c:"粤菜",t:["咸鲜","猪肉","下饭"]},{n:"清蒸鲈鱼",c:"粤菜",t:["清淡","鱼虾","宴客"]},{n:"菠萝咕咾肉",c:"粤菜",t:["酸甜","猪肉","宴客"]},
+{n:"蜜汁叉烧",c:"粤菜",t:["甜","猪肉","宴客"]},{n:"烧鹅",c:"粤菜",t:["咸鲜","鸭肉","宴客"]},{n:"盐焗鸡",c:"粤菜",t:["咸鲜","鸡肉","宴客"]},{n:"虾饺皇",c:"粤菜",t:["咸鲜","面食","小吃"]},
+{n:"白灼菜心",c:"粤菜",t:["清淡","蔬菜","快手"]},{n:"上汤娃娃菜",c:"粤菜",t:["咸鲜","蔬菜","汤羹"]},{n:"避风塘炒虾",c:"粤菜",t:["蒜香","鱼虾","宴客"]},{n:"蚝仔烙",c:"粤菜",t:["咸鲜","海鲜","小吃"]},
+{n:"滑蛋虾仁",c:"粤菜",t:["清淡","鱼虾","快手"]},{n:"滑蛋牛肉",c:"粤菜",t:["清淡","牛肉","快手"]},{n:"蚝油芥兰",c:"粤菜",t:["咸鲜","蔬菜","快手"]},{n:"腊味煲仔饭",c:"粤菜",t:["咸鲜","米饭","主食"]},
+{n:"广式糯米饭",c:"粤菜",t:["咸鲜","米饭","主食"]},{n:"香菇蒸肉饼",c:"粤菜",t:["咸鲜","猪肉","下饭"]},{n:"客家酿豆腐",c:"粤菜",t:["咸鲜","豆制品","下饭"]},{n:"姜葱鸡",c:"粤菜",t:["咸鲜","鸡肉","下饭"]},
+{n:"金银蛋浸时蔬",c:"粤菜",t:["清淡","蔬菜","汤羹"]},{n:"蒜香排骨",c:"粤菜",t:["蒜香","猪肉","宴客"]},{n:"干炒牛河",c:"粤菜",t:["咸鲜","面食","主食"]},{n:"及第粥",c:"粤菜",t:["清淡","米饭","早餐"]},
+{n:"老火靓汤",c:"粤菜",t:["清淡","混合","汤羹"]},{n:"剁椒鱼头",c:"湘菜",t:["香辣","鱼虾","宴客"]},{n:"辣椒炒肉",c:"湘菜",t:["辣","猪肉","下饭"]},{n:"小炒黄牛肉",c:"湘菜",t:["辣","牛肉","下饭"]},
+{n:"湘西外婆菜",c:"湘菜",t:["咸鲜","蔬菜","下饭"]},{n:"腊味合蒸",c:"湘菜",t:["咸鲜","猪肉","宴客"]},{n:"擂辣椒皮蛋",c:"湘菜",t:["香辣","蛋类","下饭"]},{n:"永州血鸭",c:"湘菜",t:["辣","鸭肉","下饭"]},
+{n:"酸豆角炒肉末",c:"湘菜",t:["酸辣","猪肉","下饭"]},{n:"干锅肥肠",c:"湘菜",t:["香辣","猪肉","宴客"]},{n:"农家小炒肉",c:"湘菜",t:["辣","猪肉","下饭"]},{n:"剁椒蒸芋头",c:"湘菜",t:["香辣","蔬菜","下饭"]},
+{n:"湘西腊肉",c:"湘菜",t:["咸鲜","猪肉","下饭"]},{n:"干锅茶树菇",c:"湘菜",t:["香辣","蔬菜","下饭"]},{n:"香辣口味虾",c:"湘菜",t:["香辣","鱼虾","夜宵"]},{n:"糖油粑粑",c:"湘菜",t:["甜","面食","小吃"]},
+{n:"葱烧海参",c:"鲁菜",t:["咸鲜","海鲜","宴客"]},{n:"糖醋黄河鲤鱼",c:"鲁菜",t:["糖醋","鱼虾","宴客"]},{n:"九转大肠",c:"鲁菜",t:["酸甜","猪肉","宴客"]},{n:"油焖大虾",c:"鲁菜",t:["咸鲜","鱼虾","宴客"]},
+{n:"木须肉",c:"鲁菜",t:["咸鲜","猪肉","下饭"]},{n:"锅塌豆腐",c:"鲁菜",t:["咸鲜","豆制品","下饭"]},{n:"爆炒腰花",c:"鲁菜",t:["咸鲜","猪肉","下饭"]},{n:"溜肝尖",c:"鲁菜",t:["咸鲜","猪肉","下饭"]},
+{n:"葱爆羊肉",c:"鲁菜",t:["咸鲜","羊肉","下饭"]},{n:"山东打卤面",c:"鲁菜",t:["咸鲜","面食","主食"]},{n:"红烧大黄鱼",c:"鲁菜",t:["咸鲜","鱼虾","宴客"]},{n:"奶汤蒲菜",c:"鲁菜",t:["清淡","蔬菜","汤羹"]},
+{n:"狮子头",c:"江浙菜",t:["咸鲜","猪肉","宴客"]},{n:"清炖狮子头",c:"江浙菜",t:["清淡","猪肉","汤羹"]},{n:"文思豆腐",c:"江浙菜",t:["清淡","豆制品","汤羹"]},{n:"大煮干丝",c:"江浙菜",t:["咸鲜","豆制品","汤羹"]},
+{n:"松鼠桂鱼",c:"江浙菜",t:["糖醋","鱼虾","宴客"]},{n:"软兜长鱼",c:"江浙菜",t:["咸鲜","鱼虾","宴客"]},{n:"水晶肴肉",c:"江浙菜",t:["咸鲜","猪肉","凉菜"]},{n:"烫干丝",c:"江浙菜",t:["咸鲜","豆制品","小吃"]},
+{n:"扬州炒饭",c:"江浙菜",t:["咸鲜","米饭","主食"]},{n:"梅干菜扣肉",c:"江浙菜",t:["咸鲜","猪肉","宴客"]},{n:"西湖醋鱼",c:"江浙菜",t:["酸甜","鱼虾","宴客"]},{n:"东坡肉",c:"江浙菜",t:["咸鲜","猪肉","宴客"]},
+{n:"龙井虾仁",c:"江浙菜",t:["清淡","鱼虾","宴客"]},{n:"糖醋排骨",c:"江浙菜",t:["糖醋","猪肉","下饭"]},{n:"桂花糯米藕",c:"江浙菜",t:["甜","蔬菜","小吃"]},{n:"腌笃鲜",c:"江浙菜",t:["咸鲜","猪肉","汤羹"]},
+{n:"地三鲜",c:"东北菜",t:["咸鲜","蔬菜","下饭"]},{n:"锅包肉",c:"东北菜",t:["糖醋","猪肉","宴客"]},{n:"溜肉段",c:"东北菜",t:["咸鲜","猪肉","下饭"]},{n:"小鸡炖蘑菇",c:"东北菜",t:["咸鲜","鸡肉","下饭"]},
+{n:"猪肉炖粉条",c:"东北菜",t:["咸鲜","猪肉","下饭"]},{n:"东北乱炖",c:"东北菜",t:["咸鲜","蔬菜","下饭"]},{n:"酸菜白肉锅",c:"东北菜",t:["咸鲜","猪肉","汤羹"]},{n:"铁锅炖大鹅",c:"东北菜",t:["咸鲜","鸭肉","宴客"]},
+{n:"清炒时蔬",c:"东北菜",t:["清淡","蔬菜","素菜"]},{n:"白灼虾",c:"东北菜",t:["清淡","鱼虾","快手"]},{n:"香菇肉片",c:"东北菜",t:["咸鲜","猪肉","下饭"]},{n:"青椒炒蛋",c:"东北菜",t:["咸鲜","蛋类","快手"]},
+{n:"番茄土豆片",c:"东北菜",t:["酸甜","蔬菜","下饭"]},{n:"手撕茄子",c:"东北菜",t:["蒜香","蔬菜","凉菜"]},{n:"韭菜炒香干",c:"东北菜",t:["咸鲜","豆制品","下饭"]},{n:"荷兰豆炒腊肉",c:"东北菜",t:["咸鲜","猪肉","下饭"]},
+{n:"莴笋炒肉",c:"东北菜",t:["清淡","猪肉","下饭"]},{n:"菜花炒肉",c:"东北菜",t:["咸鲜","猪肉","下饭"]},{n:"清炒豆芽",c:"东北菜",t:["清淡","蔬菜","快手"]},{n:"香煎带鱼",c:"东北菜",t:["咸鲜","鱼虾","下饭"]},
+{n:"红烧带鱼",c:"东北菜",t:["咸鲜","鱼虾","下饭"]},{n:"干煎带鱼",c:"东北菜",t:["咸鲜","鱼虾","下饭"]},{n:"清蒸鲳鱼",c:"东北菜",t:["清淡","鱼虾","宴客"]},{n:"椒盐虾",c:"东北菜",t:["椒盐","鱼虾","宴客"]},
+{n:"爆炒花甲",c:"东北菜",t:["香辣","海鲜","下饭"]},{n:"香辣蟹",c:"东北菜",t:["香辣","海鲜","宴客"]},{n:"清蒸螃蟹",c:"东北菜",t:["清淡","海鲜","宴客"]},{n:"椒盐皮皮虾",c:"东北菜",t:["椒盐","海鲜","宴客"]},
+{n:"蒜蓉小龙虾",c:"东北菜",t:["蒜香","鱼虾","夜宵"]},{n:"油焖春笋",c:"东北菜",t:["咸鲜","蔬菜","下饭"]},{n:"孜然牛肉",c:"西北菜",t:["孜然","牛肉","下饭"]},{n:"孜然羊肉",c:"西北菜",t:["孜然","羊肉","下饭"]},
+{n:"手抓羊肉",c:"西北菜",t:["清淡","羊肉","宴客"]},{n:"大盘鸡",c:"西北菜",t:["香辣","鸡肉","宴客"]},{n:"过油肉拌面",c:"西北菜",t:["咸鲜","面食","主食"]},{n:"烤羊肉串",c:"西北菜",t:["孜然","羊肉","小吃"]},
+{n:"羊肉泡馍",c:"西北菜",t:["咸鲜","面食","主食"]},{n:"大盘鸡拌面",c:"西北菜",t:["香辣","面食","主食"]},{n:"手抓饭",c:"西北菜",t:["咸鲜","米饭","主食"]},{n:"馕坑肉",c:"西北菜",t:["孜然","羊肉","宴客"]},
+{n:"红柳烤肉",c:"西北菜",t:["孜然","羊肉","小吃"]},{n:"兰州牛肉面",c:"面食",t:["咸鲜","面食","主食"]},{n:"炸酱面",c:"面食",t:["酱香","面食","主食"]},{n:"西红柿鸡蛋面",c:"面食",t:["酸甜","面食","主食"]},
+{n:"热干面",c:"面食",t:["咸鲜","面食","早餐"]},{n:"重庆小面",c:"面食",t:["麻辣","面食","早餐"]},{n:"刀削面",c:"面食",t:["咸鲜","面食","主食"]},{n:"油泼面",c:"面食",t:["香辣","面食","主食"]},
+{n:"biangbiang面",c:"面食",t:["香辣","面食","主食"]},{n:"臊子面",c:"面食",t:["酸辣","面食","主食"]},{n:"羊杂面",c:"面食",t:["咸鲜","面食","主食"]},{n:"鸡汤面",c:"面食",t:["清淡","面食","汤羹"]},
+{n:"排骨面",c:"面食",t:["咸鲜","面食","主食"]},{n:"雪菜肉丝面",c:"面食",t:["咸鲜","面食","主食"]},{n:"阳春面",c:"面食",t:["清淡","面食","主食"]},{n:"龙须面",c:"面食",t:["清淡","面食","主食"]},
+{n:"豉油皇炒面",c:"面食",t:["咸鲜","面食","主食"]},{n:"星洲炒米粉",c:"面食",t:["香辣","面食","主食"]},{n:"炒米粉",c:"面食",t:["咸鲜","面食","主食"]},{n:"过桥米线",c:"面食",t:["清淡","面食","主食"]},
+{n:"酸辣粉",c:"面食",t:["酸辣","面食","小吃"]},{n:"螺蛳粉",c:"面食",t:["酸辣","面食","小吃"]},{n:"凉面",c:"面食",t:["咸鲜","面食","凉菜"]},{n:"朝鲜冷面",c:"面食",t:["酸甜","面食","凉菜"]},
+{n:"荞麦面",c:"面食",t:["清淡","面食","主食"]},{n:"手抓饼",c:"面食",t:["咸鲜","面食","早餐"]},{n:"煎饼果子",c:"面食",t:["咸鲜","面食","早餐"]},{n:"鸡蛋灌饼",c:"面食",t:["咸鲜","面食","早餐"]},
+{n:"葱花鸡蛋饼",c:"面食",t:["咸鲜","蛋类","早餐"]},{n:"韭菜盒子",c:"面食",t:["咸鲜","面食","小吃"]},{n:"锅贴",c:"面食",t:["咸鲜","面食","小吃"]},{n:"生煎包",c:"面食",t:["咸鲜","面食","小吃"]},
+{n:"灌汤小笼包",c:"面食",t:["咸鲜","面食","小吃"]},{n:"叉烧包",c:"面食",t:["咸鲜","面食","小吃"]},{n:"奶黄包",c:"面食",t:["甜","面食","小吃"]},{n:"鲜肉包",c:"面食",t:["咸鲜","面食","早餐"]},
+{n:"豆沙包",c:"面食",t:["甜","面食","小吃"]},{n:"花卷",c:"面食",t:["清淡","面食","主食"]},{n:"馒头",c:"面食",t:["清淡","面食","主食"]},{n:"窝头",c:"面食",t:["清淡","面食","主食"]},
+{n:"饺子",c:"面食",t:["咸鲜","面食","主食"]},{n:"猪肉韭菜饺",c:"面食",t:["咸鲜","面食","主食"]},{n:"羊肉饺",c:"面食",t:["咸鲜","面食","主食"]},{n:"鲅鱼饺",c:"面食",t:["咸鲜","面食","主食"]},
+{n:"酸菜肉饺",c:"面食",t:["咸鲜","面食","主食"]},{n:"馄饨",c:"面食",t:["咸鲜","面食","主食"]},{n:"烧卖",c:"面食",t:["咸鲜","面食","小吃"]},{n:"春卷",c:"面食",t:["咸鲜","面食","小吃"]},
+{n:"蛋炒饭",c:"面食",t:["咸鲜","米饭","快手"]},{n:"葱油拌面",c:"面食",t:["咸鲜","面食","主食"]},{n:"牛肉拌面",c:"面食",t:["咸鲜","面食","主食"]},{n:"猪肉臊子面",c:"面食",t:["酸辣","面食","主食"]},
+{n:"鸡丝凉面",c:"面食",t:["咸鲜","面食","凉菜"]},{n:"皮蛋瘦肉粥",c:"粥粉面饭",t:["咸鲜","米饭","早餐"]},{n:"南瓜小米粥",c:"粥粉面饭",t:["清淡","米饭","早餐"]},{n:"白粥",c:"粥粉面饭",t:["清淡","米饭","早餐"]},
+{n:"小米粥",c:"粥粉面饭",t:["清淡","米饭","早餐"]},{n:"八宝粥",c:"粥粉面饭",t:["甜","米饭","早餐"]},{n:"牛肉粥",c:"粥粉面饭",t:["咸鲜","米饭","早餐"]},{n:"海鲜粥",c:"粥粉面饭",t:["咸鲜","米饭","早餐"]},
+{n:"艇仔粥",c:"粥粉面饭",t:["咸鲜","米饭","早餐"]},{n:"滑鸡粥",c:"粥粉面饭",t:["咸鲜","米饭","早餐"]},{n:"鱼片粥",c:"粥粉面饭",t:["清淡","米饭","早餐"]},{n:"牛肉河粉",c:"粥粉面饭",t:["咸鲜","面食","主食"]},
+{n:"猪肠粉",c:"粥粉面饭",t:["咸鲜","面食","小吃"]},{n:"肠粉",c:"粥粉面饭",t:["咸鲜","面食","早餐"]},{n:"桂林米粉",c:"粥粉面饭",t:["咸鲜","面食","主食"]},{n:"沙县拌面",c:"粥粉面饭",t:["咸鲜","面食","早餐"]},
+{n:"冬瓜排骨汤",c:"汤羹",t:["清淡","猪肉","汤羹"]},{n:"玉米排骨汤",c:"汤羹",t:["清淡","猪肉","汤羹"]},{n:"山药排骨汤",c:"汤羹",t:["清淡","猪肉","汤羹"]},{n:"莲藕排骨汤",c:"汤羹",t:["清淡","猪肉","汤羹"]},
+{n:"海带排骨汤",c:"汤羹",t:["清淡","猪肉","汤羹"]},{n:"黄豆猪蹄汤",c:"汤羹",t:["咸鲜","猪肉","汤羹"]},{n:"鲫鱼豆腐汤",c:"汤羹",t:["清淡","鱼虾","汤羹"]},{n:"香菇鸡汤",c:"汤羹",t:["清淡","鸡肉","汤羹"]},
+{n:"山药鸡汤",c:"汤羹",t:["清淡","鸡肉","汤羹"]},{n:"冬瓜虾仁汤",c:"汤羹",t:["清淡","鱼虾","汤羹"]},{n:"番茄豆腐汤",c:"汤羹",t:["酸甜","豆制品","汤羹"]},{n:"萝卜羊肉汤",c:"汤羹",t:["咸鲜","羊肉","汤羹"]},
+{n:"胡椒猪肚鸡",c:"汤羹",t:["咸鲜","猪肉","汤羹"]},{n:"牛肉丸青菜汤",c:"汤羹",t:["咸鲜","牛肉","汤羹"]},{n:"紫菜蛋花汤",c:"汤羹",t:["清淡","蛋类","快手"]},{n:"冬瓜丸子汤",c:"汤羹",t:["清淡","猪肉","汤羹"]},
+{n:"番茄蛋汤",c:"汤羹",t:["酸甜","蛋类","汤羹"]},{n:"青菜豆腐汤",c:"汤羹",t:["清淡","豆制品","汤羹"]},{n:"萝卜丝汤",c:"汤羹",t:["清淡","蔬菜","汤羹"]},{n:"酸辣汤",c:"汤羹",t:["酸辣","混合","汤羹"]},
+{n:"罗宋汤",c:"汤羹",t:["酸甜","混合","汤羹"]},{n:"南瓜羹",c:"汤羹",t:["甜","蔬菜","汤羹"]},{n:"银耳莲子羹",c:"汤羹",t:["甜","混合","甜品"]},{n:"桂花酒酿圆子",c:"汤羹",t:["甜","混合","甜品"]},
+{n:"冰糖雪梨",c:"汤羹",t:["甜","混合","甜品"]},{n:"红豆西米露",c:"汤羹",t:["甜","混合","甜品"]},{n:"绿豆汤",c:"汤羹",t:["甜","混合","甜品"]},{n:"鸭血粉丝汤",c:"小吃点心",t:["咸鲜","面食","小吃"]},
+{n:"灌汤小水饺",c:"小吃点心",t:["咸鲜","面食","小吃"]},{n:"腊八粥",c:"小吃点心",t:["甜","米饭","早餐"]},{n:"炸藕盒",c:"小吃点心",t:["咸鲜","猪肉","小吃"]},{n:"五香花生",c:"小吃点心",t:["五香","豆制品","小吃"]},
+{n:"卤水豆干",c:"小吃点心",t:["五香","豆制品","小吃"]},{n:"茶叶蛋",c:"小吃点心",t:["五香","蛋类","早餐"]},{n:"烤红薯",c:"小吃点心",t:["甜","蔬菜","小吃"]},{n:"糖炒栗子",c:"小吃点心",t:["甜","混合","小吃"]},
+{n:"蛋黄酥",c:"小吃点心",t:["甜","面食","小吃"]},{n:"桂花糕",c:"小吃点心",t:["甜","混合","小吃"]},{n:"驴打滚",c:"小吃点心",t:["甜","混合","小吃"]},{n:"绿豆糕",c:"小吃点心",t:["甜","混合","小吃"]},
+{n:"老婆饼",c:"小吃点心",t:["甜","面食","小吃"]},{n:"鲜肉月饼",c:"小吃点心",t:["咸鲜","面食","小吃"]},{n:"炸鸡翅",c:"小吃点心",t:["咸鲜","鸡肉","小吃"]},{n:"鸡米花",c:"小吃点心",t:["咸鲜","鸡肉","小吃"]},
+{n:"薯条",c:"小吃点心",t:["咸鲜","蔬菜","小吃"]},{n:"烤冷面",c:"小吃点心",t:["香辣","面食","小吃"]},{n:"章鱼小丸子",c:"小吃点心",t:["咸鲜","海鲜","小吃"]},{n:"鸡蛋仔",c:"小吃点心",t:["甜","面食","小吃"]},
+{n:"凉拌黄瓜",c:"凉菜",t:["蒜香","蔬菜","凉菜"]},{n:"凉拌木耳",c:"凉菜",t:["酸辣","蔬菜","凉菜"]},{n:"拍蒜秋葵",c:"凉菜",t:["蒜香","蔬菜","凉菜"]},{n:"凉拌金针菇",c:"凉菜",t:["香辣","蔬菜","凉菜"]},
+{n:"凉拌三丝",c:"凉菜",t:["咸鲜","蔬菜","凉菜"]},{n:"糖拌西红柿",c:"凉菜",t:["甜","蔬菜","凉菜"]},{n:"凉拌干豆腐丝",c:"凉菜",t:["咸鲜","豆制品","凉菜"]},{n:"凉拌海带丝",c:"凉菜",t:["酸辣","海鲜","凉菜"]},
+{n:"卤水牛腱",c:"凉菜",t:["五香","牛肉","凉菜"]},{n:"五香酱牛肉",c:"凉菜",t:["五香","牛肉","凉菜"]},{n:"凉拌皮蛋",c:"凉菜",t:["咸鲜","蛋类","凉菜"]},{n:"杨枝甘露",c:"甜品饮品",t:["甜","混合","甜品"]},
+{n:"双皮奶",c:"甜品饮品",t:["甜","蛋类","甜品"]},{n:"奶茶",c:"甜品饮品",t:["甜","混合","甜品"]},{n:"柠檬水",c:"甜品饮品",t:["酸甜","混合","甜品"]},{n:"酸梅汤",c:"甜品饮品",t:["酸甜","混合","甜品"]},
+{n:"豆浆",c:"甜品饮品",t:["清淡","豆制品","早餐"]},{n:"芝麻糊",c:"甜品饮品",t:["甜","混合","甜品"]},{n:"红豆沙",c:"甜品饮品",t:["甜","混合","甜品"]},{n:"抹茶蛋糕",c:"甜品饮品",t:["甜","面食","甜品"]},
+{n:"海绵蛋糕",c:"甜品饮品",t:["甜","面食","甜品"]},{n:"苹果派",c:"甜品饮品",t:["甜","面食","甜品"]},{n:"华夫饼",c:"甜品饮品",t:["甜","面食","甜品"]},{n:"甜甜圈",c:"甜品饮品",t:["甜","面食","甜品"]},
+{n:"玛格丽特饼干",c:"甜品饮品",t:["甜","面食","甜品"]},{n:"黄桃罐头",c:"甜品饮品",t:["甜","混合","甜品"]},{n:"冰糖葫芦",c:"甜品饮品",t:["甜","混合","小吃"]},{n:"意式肉酱面",c:"异国风味",t:["咸鲜","面食","主食"]},
+{n:"奶油蘑菇意面",c:"异国风味",t:["咸鲜","面食","主食"]},{n:"日式咖喱饭",c:"异国风味",t:["咖喱","米饭","主食"]},{n:"日式拉面",c:"异国风味",t:["咸鲜","面食","主食"]},{n:"寿司",c:"异国风味",t:["清淡","米饭","小吃"]},
+{n:"韩式石锅拌饭",c:"异国风味",t:["香辣","米饭","主食"]},{n:"韩式部队锅",c:"异国风味",t:["香辣","混合","宴客"]},{n:"韩式烤肉",c:"异国风味",t:["咸鲜","猪肉","宴客"]},{n:"披萨",c:"异国风味",t:["咸鲜","面食","主食"]},
+{n:"汉堡",c:"异国风味",t:["咸鲜","面食","主食"]},{n:"墨西哥鸡肉卷",c:"异国风味",t:["香辣","鸡肉","主食"]},{n:"泰式冬阴功汤",c:"异国风味",t:["酸辣","海鲜","汤羹"]},{n:"越南河粉",c:"异国风味",t:["清淡","面食","主食"]},
+{n:"咖喱鸡",c:"异国风味",t:["咖喱","鸡肉","下饭"]},
+];
+return {
+    meta: META,
+    list: D.map(function (x) { return { name: x.n, category: x.c, tags: x.t }; })
+  };
+})()
+/*ENDINJECT*/;
+
+/* ================= [01] 常量 ================= */
+var K = (function () {
+  var vocab = BUILTIN_LIB.meta.tagVocabulary;
+  var cats = [];
+  BUILTIN_LIB.list.forEach(function (d) { if (cats.indexOf(d.category) < 0) cats.push(d.category); });
+  var all = [].concat(vocab['口味'], vocab['食材'], vocab['场景']);
+  return {
+    STORAGE_KEY: 'caiyipin.data',
+    SCHEMA_VERSION: 1,
+    APP_VERSION: '1.0.0',
+    MAX_DRAFT: 6,
+    MAX_RECORDS: 10,
+    MAX_SCHEMES: 20,
+    MAX_ITEMS: 200,
+    PENALTY: 0.2,
+    SMALL_POOL: 3,
+    BACKUP_WARN_DAYS: 14,
+    TAG_VOCAB: vocab,
+    TAG_ALL: all,
+    CATEGORIES: cats,
+    MSG: {
+      E_DRAFT_FULL: '已达 6 项上限，先移除一项再加',
+      E_DRAFT_DUP: '这项已在本次选餐里了',
+      E_EMPTY_DRAFT: '至少添加 1 项才能确认',
+      E_NAME_DUP: '同名条目已存在',
+      E_SCHEME_DUP: '同名方案已存在',
+      E_LAST_SCHEME: '至少保留 1 个方案',
+      E_SCHEME_LIMIT: '方案数量已达上限（20 个）',
+      E_ITEM_LIMIT: '该方案条目已达上限（200 条）',
+      E_NAME_EMPTY: '名称不能为空',
+      E_NAME_LONG: '名称太长了',
+      E_NO_CANDIDATE: '没有可抽的候选项',
+      E_NO_ITEM: '该方案还没有条目，先添加或试试随机菜库',
+      E_NO_SCHEME: '请先选择一个方案',
+      E_STORAGE: '当前浏览器无法保存数据',
+      E_QUOTA: '本地存储空间不足，保存失败',
+      E_BACKUP_FORMAT: '这个文件不是有效的菜一品备份',
+      E_BACKUP_BIG: '文件过大，超过 5MB',
+      E_FAIL: '操作失败，请重试'
+    }
+  };
+})();
+
+/* ================= [02] 工具 ================= */
+var U = (function () {
+  var seq = 0;
+  function uid(p) {
+    seq = (seq + 1) % 100000;
+    var rnd = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+      : (Math.random().toString(36).slice(2, 10));
+    return (p || 'x') + '_' + Date.now().toString(36).slice(-5) + rnd.slice(0, 4) + seq.toString(36);
+  }
+  function nowISO() { return new Date().toISOString(); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function norm(s) {
+    var t = String(s == null ? '' : s);
+    try { t = t.normalize('NFKC'); } catch (e) {}
+    return t.replace(/\s+/g, '').toLowerCase();
+  }
+  function clean(s, max) {
+    var t = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    return max ? t.slice(0, max) : t;
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtTime(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '';
+    var n = new Date();
+    var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    var d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    var dd = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var diff = Math.round((d0 - dd) / 86400000);
+    if (diff === 0) return '今天 ' + hm;
+    if (diff === 1) return '昨天 ' + hm;
+    if (d.getFullYear() === n.getFullYear()) return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  function daysSince(iso) {
+    if (!iso) return null;
+    var t = new Date(iso).getTime(); if (isNaN(t)) return null;
+    return Math.floor((Date.now() - t) / 86400000);
+  }
+  function debounce(fn, ms) {
+    var t = 0;
+    return function () {
+      var a = arguments, self = this;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(self, a); }, ms);
+    };
+  }
+  function stamp() {
+    var d = new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
+  }
+  return { uid: uid, nowISO: nowISO, esc: esc, norm: norm, clean: clean, fmtTime: fmtTime, daysSince: daysSince, debounce: debounce, stamp: stamp, pad2: pad2 };
+})();
+
+/* ================= [03] 持久化 ================= */
+var STORE = (function () {
+  var available = (function () {
+    try {
+      var k = '__cy_probe__';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return true;
+    } catch (e) { return false; }
+  })();
+
+  var S = blank();
+
+  function blank() {
+    var now = U.nowISO();
+    return {
+      schemaVersion: K.SCHEMA_VERSION, appVersion: K.APP_VERSION,
+      createdAt: now, updatedAt: now,
+      schemes: [], items: [], records: [], drafts: {},
+      settings: { lastBackupAt: null }, __ts: 0
+    };
+  }
+
+  function snapTags(tags) {
+    var out = [], seen = {};
+    (Array.isArray(tags) ? tags : []).forEach(function (t) {
+      if (typeof t !== 'string') return;
+      if (K.TAG_ALL.indexOf(t) < 0) return;
+      if (seen[t]) return;
+      seen[t] = 1; out.push(t);
+    });
+    return out.slice(0, 3);
+  }
+
+  function snapItem(x, now) {
+    if (!x || typeof x.name !== 'string') return null;
+    var name = U.clean(x.name, 24);
+    if (!name) return null;
+    return {
+      name: name,
+      category: typeof x.category === 'string' ? U.clean(x.category, 12) : '',
+      tags: snapTags(x.tags),
+      type: x.type === 'shop' ? 'shop' : 'dish',
+      source: x.source === 'builtin' ? 'builtin' : 'custom',
+      itemId: typeof x.itemId === 'string' ? x.itemId : null,
+      addedAt: x.addedAt || now
+    };
+  }
+
+  function normalize(raw) {
+    var now = U.nowISO();
+    var b = blank();
+    if (!raw || typeof raw !== 'object') return b;
+    b.createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : now;
+    b.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : now;
+    b.__ts = Number(raw.__ts) || 0;
+    if (raw.settings && typeof raw.settings === 'object') {
+      b.settings.lastBackupAt = typeof raw.settings.lastBackupAt === 'string' ? raw.settings.lastBackupAt : null;
+    }
+
+    var ids = {}, idsI = {};
+    (Array.isArray(raw.schemes) ? raw.schemes : []).forEach(function (s) {
+      if (!s || typeof s.id !== 'string' || !s.id) return;
+      if (ids[s.id]) return;
+      var name = U.clean(s.name, 12);
+      if (!name) return;
+      ids[s.id] = 1;
+      b.schemes.push({
+        id: s.id, name: name,
+        createdAt: typeof s.createdAt === 'string' ? s.createdAt : now,
+        updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : now
+      });
+    });
+
+    (Array.isArray(raw.items) ? raw.items : []).forEach(function (x) {
+      if (!x || typeof x.id !== 'string' || !x.id) return;
+      if (idsI[x.id]) return;
+      if (!x.schemeId || !ids[x.schemeId]) return;
+      var name = U.clean(x.name, 24);
+      if (!name) return;
+      idsI[x.id] = 1;
+      b.items.push({
+        id: x.id, schemeId: x.schemeId, name: name,
+        type: x.type === 'shop' ? 'shop' : 'dish',
+        tags: snapTags(x.tags),
+        source: x.source === 'builtin' ? 'builtin' : 'custom',
+        enabled: x.enabled !== false,
+        createdAt: typeof x.createdAt === 'string' ? x.createdAt : now,
+        updatedAt: typeof x.updatedAt === 'string' ? x.updatedAt : now
+      });
+    });
+
+    var perScheme = {};
+    (Array.isArray(raw.records) ? raw.records : []).forEach(function (r) {
+      if (!r || !r.schemeId || !ids[r.schemeId]) return;
+      if (!Array.isArray(r.items) || !r.items.length) return;
+      var its = [];
+      r.items.forEach(function (x) {
+        var s = snapItem(x, now);
+        if (s) its.push(s);
+      });
+      if (!its.length) return;
+      perScheme[r.schemeId] = (perScheme[r.schemeId] || 0) + 1;
+      if (perScheme[r.schemeId] > K.MAX_RECORDS) return;
+      var ts = Number(r.ts);
+      if (!isFinite(ts) || ts <= 0) ts = new Date(r.confirmedAt || 0).getTime() || (++b.__ts);
+      b.__ts = Math.max(b.__ts, ts);
+      b.records.push({
+        id: typeof r.id === 'string' && r.id ? r.id : U.uid('r'),
+        schemeId: r.schemeId,
+        ts: ts,
+        confirmedAt: typeof r.confirmedAt === 'string' ? r.confirmedAt : new Date(ts).toISOString(),
+        items: its
+      });
+    });
+    b.records.sort(function (a, c) { return c.ts - a.ts; });
+
+    if (raw.drafts && typeof raw.drafts === 'object') {
+      Object.keys(raw.drafts).forEach(function (sid) {
+        if (!ids[sid]) return;
+        var d = raw.drafts[sid];
+        if (!d || !Array.isArray(d.items) || !d.items.length) return;
+        var seen = {}, its = [];
+        d.items.slice(0, K.MAX_DRAFT).forEach(function (x) {
+          var s = snapItem(x, now);
+          if (!s) return;
+          var kk = U.norm(s.name);
+          if (seen[kk]) return;
+          seen[kk] = 1; its.push(s);
+        });
+        if (its.length) b.drafts[sid] = { updatedAt: d.updatedAt || now, items: its };
+      });
+    }
+    return b;
+  }
+
+  function persist() {
+    if (!available) return { ok: false, code: 'E_STORAGE' };
+    try {
+      localStorage.setItem(K.STORAGE_KEY, JSON.stringify(S));
+      return { ok: true };
+    } catch (e) {
+      try {
+        var raw = localStorage.getItem(K.STORAGE_KEY);
+        S = raw ? normalize(JSON.parse(raw)) : blank();
+      } catch (_) { }
+      return { ok: false, code: 'E_QUOTA' };
+    }
+  }
+
+  function load() {
+    if (!available) return { ok: true, data: blank(), storage: false };
+    var raw = localStorage.getItem(K.STORAGE_KEY);
+    if (!raw) return { ok: true, data: blank(), fresh: true, storage: true };
+    var blob;
+    try { blob = JSON.parse(raw); } catch (e) { return { ok: false, code: 'E_CORRUPT' }; }
+    if (!blob || typeof blob !== 'object' || !Number.isInteger(blob.schemaVersion)) {
+      return { ok: false, code: 'E_CORRUPT' };
+    }
+    if (blob.schemaVersion > K.SCHEMA_VERSION) {
+      return { ok: false, code: 'E_FUTURE', blob: blob };
+    }
+    S = normalize(blob);
+    return { ok: true, data: S, storage: true };
+  }
+
+  /* fn 直接改 S；返回 {ok:false} 则不落盘 */
+  function commit(fn) {
+    var res = fn(S);
+    if (res && res.ok === false) return res;
+    S.updatedAt = U.nowISO();
+    var w = persist();
+    if (!w.ok) return w;
+    return res || { ok: true };
+  }
+
+  function replaceAll(data) {
+    var prev = S;
+    S = normalize(data);
+    S.schemaVersion = K.SCHEMA_VERSION;
+    S.appVersion = K.APP_VERSION;
+    S.updatedAt = U.nowISO();
+    if (!available) { return { ok: false, code: 'E_STORAGE' }; }
+    var raw;
+    try { raw = JSON.stringify(S); } catch (e) { S = prev; return { ok: false, code: 'E_QUOTA' }; }
+    var old = null;
+    try { old = localStorage.getItem(K.STORAGE_KEY); } catch (e) { old = null; }
+    try {
+      localStorage.setItem(K.STORAGE_KEY, raw);
+      return { ok: true };
+    } catch (e) {
+      if (old != null) { try { localStorage.setItem(K.STORAGE_KEY, old); } catch (_) { } }
+      S = prev;
+      return { ok: false, code: 'E_QUOTA' };
+    }
+  }
+
+  return {
+    available: available,
+    get: function () { return S; },
+    load: load,
+    commit: commit,
+    replaceAll: replaceAll,
+    normalize: normalize,
+    blank: blank,
+    rawSize: function () {
+      try { return (localStorage.getItem(K.STORAGE_KEY) || '').length; } catch (e) { return 0; }
+    }
+  };
+})();
+
+/* ================= [04] 领域模型 ================= */
+var M = (function () {
+  function S() { return STORE.get(); }
+
+  function schemeById(id) {
+    var arr = S().schemes, i;
+    for (i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+    return null;
+  }
+  function itemsOf(sid) {
+    return S().items.filter(function (x) { return x.schemeId === sid; });
+  }
+  function recordsOf(sid) {
+    return S().records.filter(function (r) { return r.schemeId === sid; })
+      .sort(function (a, b) { return b.ts - a.ts; });
+  }
+  function draftOf(sid) {
+    var d = S().drafts[sid];
+    return d && Array.isArray(d.items) ? d : { updatedAt: U.nowISO(), items: [] };
+  }
+
+  var Scheme = {
+    list: function () { return S().schemes.slice(); },
+    get: schemeById,
+    create: function (name) {
+      var nm = U.clean(name, 12);
+      if (!nm) return { ok: false, code: 'E_NAME_EMPTY' };
+      return STORE.commit(function (st) {
+        if (st.schemes.length >= K.MAX_SCHEMES) return { ok: false, code: 'E_SCHEME_LIMIT' };
+        var kk = U.norm(nm);
+        if (st.schemes.some(function (s) { return U.norm(s.name) === kk; })) return { ok: false, code: 'E_SCHEME_DUP' };
+        var now = U.nowISO();
+        var sc = { id: U.uid('s'), name: nm, createdAt: now, updatedAt: now };
+        st.schemes.push(sc);
+        return { ok: true, id: sc.id };
+      });
+    },
+    rename: function (id, name) {
+      var nm = U.clean(name, 12);
+      if (!nm) return { ok: false, code: 'E_NAME_EMPTY' };
+      return STORE.commit(function (st) {
+        var sc = null;
+        st.schemes.forEach(function (s) { if (s.id === id) sc = s; });
+        if (!sc) return { ok: false, code: 'E_NO_SCHEME' };
+        var kk = U.norm(nm);
+        if (st.schemes.some(function (s) { return s.id !== id && U.norm(s.name) === kk; })) return { ok: false, code: 'E_SCHEME_DUP' };
+        sc.name = nm; sc.updatedAt = U.nowISO();
+        return { ok: true };
+      });
+    },
+    remove: function (id) {
+      return STORE.commit(function (st) {
+        if (st.schemes.length <= 1) return { ok: false, code: 'E_LAST_SCHEME' };
+        var before = st.schemes.length;
+        st.schemes = st.schemes.filter(function (s) { return s.id !== id; });
+        if (st.schemes.length === before) return { ok: false, code: 'E_NO_SCHEME' };
+        st.items = st.items.filter(function (x) { return x.schemeId !== id; });
+        st.records = st.records.filter(function (r) { return r.schemeId !== id; });
+        delete st.drafts[id];
+        return { ok: true };
+      });
+    },
+    itemCount: function (id) { return itemsOf(id).length; },
+    draftCount: function (id) { return draftOf(id).items.length; }
+  };
+
+  var Item = {
+    list: function (sid) {
+      var arr = itemsOf(sid);
+      arr.sort(function (a, b) {
+        if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+        try { return a.name.localeCompare(b.name, 'zh-Hans-CN'); } catch (e) { return a.name < b.name ? -1 : 1; }
+      });
+      return arr;
+    },
+    get: function (id) {
+      var arr = S().items;
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+      return null;
+    },
+    create: function (o) {
+      var nm = U.clean(o.name, 24);
+      if (!nm) return { ok: false, code: 'E_NAME_EMPTY' };
+      return STORE.commit(function (st) {
+        var mine = st.items.filter(function (x) { return x.schemeId === o.schemeId; });
+        if (!schemeById(o.schemeId)) return { ok: false, code: 'E_NO_SCHEME' };
+        if (mine.length >= K.MAX_ITEMS) return { ok: false, code: 'E_ITEM_LIMIT' };
+        var kk = U.norm(nm);
+        if (mine.some(function (x) { return U.norm(x.name) === kk; })) return { ok: false, code: 'E_NAME_DUP' };
+        var now = U.nowISO();
+        var it = {
+          id: U.uid('i'), schemeId: o.schemeId, name: nm,
+          type: o.type === 'shop' ? 'shop' : 'dish',
+          tags: (o.tags || []).filter(function (t) { return K.TAG_ALL.indexOf(t) >= 0; }).slice(0, 3),
+          source: o.source === 'builtin' ? 'builtin' : 'custom',
+          enabled: o.enabled !== false,
+          createdAt: now, updatedAt: now
+        };
+        st.items.push(it);
+        return { ok: true, id: it.id };
+      });
+    },
+    update: function (id, patch) {
+      var nm = patch.name == null ? null : U.clean(patch.name, 24);
+      if (nm === '') return { ok: false, code: 'E_NAME_EMPTY' };
+      return STORE.commit(function (st) {
+        var it = null;
+        st.items.forEach(function (x) { if (x.id === id) it = x; });
+        if (!it) return { ok: false, code: 'E_NO_SCHEME' };
+        if (nm != null) {
+          var kk = U.norm(nm);
+          var dup = st.items.some(function (x) { return x.schemeId === it.schemeId && x.id !== id && U.norm(x.name) === kk; });
+          if (dup) return { ok: false, code: 'E_NAME_DUP' };
+          it.name = nm;
+        }
+        if (patch.type === 'dish' || patch.type === 'shop') it.type = patch.type;
+        if (Array.isArray(patch.tags)) it.tags = patch.tags.filter(function (t) { return K.TAG_ALL.indexOf(t) >= 0; }).slice(0, 3);
+        if (typeof patch.enabled === 'boolean') it.enabled = patch.enabled;
+        it.updatedAt = U.nowISO();
+        return { ok: true };
+      });
+    },
+    remove: function (id) {
+      return STORE.commit(function (st) {
+        var before = st.items.length;
+        st.items = st.items.filter(function (x) { return x.id !== id; });
+        return before === st.items.length ? { ok: false, code: 'E_FAIL' } : { ok: true };
+      });
+    },
+    toggle: function (id) {
+      return STORE.commit(function (st) {
+        var it = null;
+        st.items.forEach(function (x) { if (x.id === id) it = x; });
+        if (!it) return { ok: false, code: 'E_FAIL' };
+        it.enabled = !it.enabled;
+        it.updatedAt = U.nowISO();
+        return { ok: true, enabled: it.enabled };
+      });
+    }
+  };
+
+  var Draft = {
+    get: function (sid) { return draftOf(sid); },
+    add: function (sid, snap) {
+      return STORE.commit(function (st) {
+        if (!schemeById(sid)) return { ok: false, code: 'E_NO_SCHEME' };
+        var d = st.drafts[sid];
+        if (!d || !Array.isArray(d.items)) { d = st.drafts[sid] = { updatedAt: U.nowISO(), items: [] }; }
+        var kk = U.norm(snap.name);
+        if (d.items.some(function (x) { return U.norm(x.name) === kk; })) return { ok: false, code: 'E_DRAFT_DUP' };
+        if (d.items.length >= K.MAX_DRAFT) return { ok: false, code: 'E_DRAFT_FULL' };
+        d.items.push({
+          name: U.clean(snap.name, 24),
+          category: snap.category || '',
+          tags: (snap.tags || []).slice(0, 3),
+          type: snap.type === 'shop' ? 'shop' : 'dish',
+          source: snap.source === 'builtin' ? 'builtin' : 'custom',
+          itemId: snap.itemId || null,
+          addedAt: U.nowISO()
+        });
+        d.updatedAt = U.nowISO();
+        return { ok: true };
+      });
+    },
+    removeAt: function (sid, idx) {
+      return STORE.commit(function (st) {
+        var d = st.drafts[sid];
+        if (!d || !d.items || !d.items[idx]) return { ok: false, code: 'E_FAIL' };
+        d.items.splice(idx, 1);
+        if (!d.items.length) delete st.drafts[sid];
+        else d.updatedAt = U.nowISO();
+        return { ok: true };
+      });
+    },
+    clear: function (sid) {
+      return STORE.commit(function (st) {
+        if (st.drafts[sid]) delete st.drafts[sid];
+        return { ok: true };
+      });
+    }
+  };
+
+  var Record = {
+    list: recordsOf,
+    confirm: function (sid) {
+      return STORE.commit(function (st) {
+        if (!schemeById(sid)) return { ok: false, code: 'E_NO_SCHEME' };
+        var d = st.drafts[sid];
+        if (!d || !Array.isArray(d.items) || !d.items.length) return { ok: false, code: 'E_EMPTY_DRAFT' };
+        var ts = Math.max(Date.now(), (st.__ts || 0) + 1);
+        st.__ts = ts;
+        var rec = {
+          id: U.uid('r'), schemeId: sid, ts: ts, confirmedAt: new Date(ts).toISOString(),
+          items: d.items.map(function (x) {
+            return {
+              name: x.name, category: x.category || '', tags: (x.tags || []).slice(),
+              type: x.type, source: x.source, itemId: x.itemId || null
+            };
+          })
+        };
+        st.records.push(rec);
+        var mine = st.records.filter(function (r) { return r.schemeId === sid; })
+          .sort(function (a, b) { return b.ts - a.ts; })
+          .slice(0, K.MAX_RECORDS)
+          .map(function (r) { return r.id; });
+        st.records = st.records.filter(function (r) {
+          return r.schemeId !== sid || mine.indexOf(r.id) >= 0;
+        });
+        delete st.drafts[sid];
+        return { ok: true, id: rec.id };
+      });
+    },
+    get: function (id) {
+      var arr = S().records;
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+      return null;
+    },
+    clear: function (sid) {
+      return STORE.commit(function (st) {
+        st.records = st.records.filter(function (r) { return r.schemeId !== sid; });
+        return { ok: true };
+      });
+    },
+    recentKeys: function (sid) {
+      var set = {};
+      recordsOf(sid).forEach(function (r) {
+        r.items.forEach(function (x) { set[U.norm(x.name)] = 1; });
+      });
+      return set;
+    }
+  };
+
+  var Library = {
+    all: function () { return BUILTIN_LIB.list; },
+    usedKeys: function () {
+      var set = {};
+      S().items.forEach(function (x) { set[U.norm(x.name)] = 1; });
+      return set;
+    },
+    pool: function (customPool) {
+      var used = {};
+      if (customPool) {
+        S().items.forEach(function (x) { used[U.norm(x.name)] = 1; });
+      } else {
+        used = Library.usedKeys();
+      }
+      return BUILTIN_LIB.list.filter(function (d) { return !used[U.norm(d.name)]; });
+    },
+    find: function (name) {
+      var kk = U.norm(name), out = null;
+      BUILTIN_LIB.list.forEach(function (d) { if (!out && U.norm(d.name) === kk) out = d; });
+      return out;
+    }
+  };
+
+  return { S: S, Scheme: Scheme, Item: Item, Draft: Draft, Record: Record, Library: Library, schemeById: schemeById, itemsOf: itemsOf, draftOf: draftOf };
+})();
+
+/* ================= [05] 随机 ================= */
+var RANDOM = (function () {
+  function pick(pool, opt) {
+    opt = opt || {};
+    var exclude = opt.exclude || {};
+    var recent = opt.recent || {};
+    var cand = [], i, x;
+
+    for (i = 0; i < pool.length; i++) {
+      x = pool[i];
+      if (exclude[U.norm(x.name)]) continue;
+      cand.push(x);
+    }
+    if (!cand.length) return { ok: false, code: 'E_NO_CANDIDATE' };
+
+    if (opt.last) {
+      var lk = U.norm(opt.last);
+      var rest = cand.filter(function (c) { return U.norm(c.name) !== lk; });
+      if (rest.length) cand = rest;
+    }
+
+    if (cand.length <= K.SMALL_POOL) {
+      return { ok: true, item: cand[Math.floor(Math.random() * cand.length)], mode: 'plain' };
+    }
+
+    var w = [], total = 0;
+    for (i = 0; i < cand.length; i++) {
+      var wt = recent[U.norm(cand[i].name)] ? K.PENALTY : 1;
+      w.push(wt); total += wt;
+    }
+    if (!(total > 0)) return { ok: true, item: cand[Math.floor(Math.random() * cand.length)], mode: 'plain' };
+    var r = Math.random() * total;
+    for (i = 0; i < cand.length; i++) {
+      r -= w[i];
+      if (r < 0) return { ok: true, item: cand[i], mode: 'weighted' };
+    }
+    return { ok: true, item: cand[cand.length - 1], mode: 'weighted' };
+  }
+  return { pick: pick };
+})();
+/* ================= [06] 路由 ================= */
+var SESSION = { schemeId: null };
+var TMP = {};
+
+var ROUTER = (function () {
+  var stack = [], painter = function () { }, usable = true, pending = 0;
+
+  function screenEl() { return document.getElementById('screen'); }
+  function top() { return stack[stack.length - 1]; }
+
+  function init(paint, root) {
+    painter = paint;
+    stack = [{ view: root || 'gate', params: {}, scroll: 0 }];
+    try { history.scrollRestoration = 'manual'; history.replaceState({ k: 0 }, ''); }
+    catch (e) { usable = false; }
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) painter(); });
+    painter();
+  }
+
+  function push(view, params) {
+    var cur = top();
+    if (cur) cur.scroll = screenEl() ? screenEl().scrollTop : 0;
+    stack.push({ view: view, params: params || {}, scroll: 0 });
+    if (usable) { try { history.pushState({ k: stack.length - 1 }, ''); } catch (e) { usable = false; } }
+    painter();
+  }
+
+  function replace(view, params) {
+    var s = top() ? top().scroll : 0;
+    stack[stack.length - 1] = { view: view, params: params || {}, scroll: s };
+    if (usable) { try { history.replaceState({ k: stack.length - 1 }, ''); } catch (e) { usable = false; } }
+    painter();
+  }
+
+  function back() {
+    if (stack.length <= 1) return false;
+    if (usable) { pending++; history.back(); return true; }
+    stack.pop(); painter(); return true;
+  }
+
+  function onPop(e) {
+    if (UI.hasOpen()) {
+      UI.closeTop();
+      if (usable) { try { history.pushState({ k: stack.length - 1 }, ''); } catch (_) { } }
+      return;
+    }
+    if (pending > 0) { pending--; }
+    if (!usable) return;
+    var target = (e.state && Number.isInteger(e.state.k)) ? e.state.k : 0;
+    while (stack.length - 1 > target) stack.pop();
+    if (stack.length - 1 < target) { try { history.replaceState({ k: stack.length - 1 }, ''); } catch (_) { } }
+    painter();
+  }
+
+  function resetRoot(view, params) {
+    stack = [{ view: view, params: params || {}, scroll: 0 }];
+    if (usable) { try { history.replaceState({ k: 0 }, ''); } catch (_) { } }
+    painter();
+  }
+
+  return { init: init, push: push, replace: replace, back: back, resetRoot: resetRoot, top: top, depth: function () { return stack.length; } };
+})();
+
+/* ================= [07] 图标 ================= */
+var ICO = {
+  back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  bowl: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0Z"/><path d="M9 7.2c0-1.1.9-1.5.9-2.6"/><path d="M13.2 7.2c0-1.1.9-1.5.9-2.6"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3.2 2"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>',
+  search: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.2h5V7M6.5 7l.9 12.2h9.2L17.5 7"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  dice: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="4"/><circle cx="9" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.3" fill="currentColor" stroke="none"/></svg>',
+  hand: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.6a1.7 1.7 0 1 1 3.4 0V10"/><path d="M12.4 10V4.9a1.7 1.7 0 1 1 3.4 0V11"/><path d="M15.8 11V7.4a1.7 1.7 0 1 1 3.4 0V14a7 7 0 0 1-7 7h-1.6a6 6 0 0 1-5-2.7L3.4 14a1.7 1.7 0 0 1 2.8-1.9L9 15"/></svg>',
+  book: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A1.7 1.7 0 0 1 5.7 3.5H19v14.8H5.7A1.7 1.7 0 0 0 4 20V5.2Z"/><path d="M4 20a1.7 1.7 0 0 0 1.7 1.7H19"/><path d="M8 7.6h7"/></svg>',
+  save: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6v10"/><path d="M8.2 9.9L12 13.7l3.8-3.8"/><path d="M4.5 15.4v3.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-3.2"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.4V4.2"/><path d="M8.2 8L12 4.2 15.8 8"/><path d="M4.5 15.4v3.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-3.2"/></svg>',
+  layers: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.4-8 4.4-8-4.4L12 3Z"/><path d="M4.4 12.4L12 16.6l7.6-4.2"/><path d="M4.4 16.6L12 20.8l7.6-4.2"/></svg>',
+  list: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.4" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.4" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.4" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  info: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 10.8v5.4"/><circle cx="12" cy="7.9" r="1" fill="currentColor" stroke="none"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>'
+};
+
+/* ================= [08] 浮层与组件 ================= */
+var UI = (function () {
+  var layers = [];
+  function ov() { return document.getElementById('overlay'); }
+  function hasOpen() { return layers.length > 0; }
+
+  function mount(html, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var wrap = document.createElement('div');
+      wrap.className = 'ui-layer';
+      wrap.innerHTML = html;
+      ov().appendChild(wrap);
+      var layer = { el: wrap, resolve: resolve, opts: opts, settled: false };
+      layers.push(layer);
+      ov().classList.add('is-on');
+
+      wrap.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-value],[data-close]');
+        if (!btn) return;
+        if (btn.hasAttribute('data-close')) { close(layer, null); return; }
+        var v = btn.getAttribute('data-value');
+        var inp = wrap.querySelector('#dlg-input');
+        if (inp && v === 'ok') v = inp.value;
+        close(layer, v);
+      });
+
+      var inp2 = wrap.querySelector('#dlg-input');
+      if (inp2) {
+        setTimeout(function () {
+          try { inp2.focus(); inp2.setSelectionRange(inp2.value.length, inp2.value.length); } catch (_) { }
+        }, 60);
+        inp2.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && inp2.tagName !== 'TEXTAREA') { e.preventDefault(); close(layer, inp2.value); }
+        });
+      }
+    });
+  }
+
+  function close(layer, value) {
+    if (layer.settled) return;
+    layer.settled = true;
+    layer.el.remove();
+    var i = layers.indexOf(layer);
+    if (i >= 0) layers.splice(i, 1);
+    if (!layers.length) ov().classList.remove('is-on');
+    layer.resolve(value);
+  }
+
+  function closeTop() {
+    var l = layers[layers.length - 1];
+    if (l) close(l, null);
+  }
+  function closeAll() {
+    while (layers.length) close(layers[layers.length - 1], null);
+  }
+
+  function dialog(o) {
+    var acts = (o.actions || []).map(function (a) {
+      var cls = 'btn btn--block' + (a.tone === 'danger' ? ' btn--danger' : a.tone === 'ghost' ? ' btn--ghost' : a.tone === 'line' ? ' btn--line' : '');
+      return '<button class="' + cls + '" data-value="' + U.esc(a.value) + '">' + U.esc(a.label) + '</button>';
+    }).join('');
+    return mount(
+      '<div class="mask"' + (o.cancelable === false ? '' : ' data-close="1"') + '></div>' +
+      '<div class="dialog">' +
+      (o.title ? '<div class="dialog__t">' + U.esc(o.title) + '</div>' : '') +
+      (o.message ? '<div class="dialog__m">' + o.message + '</div>' : '') +
+      '<div class="dialog__acts">' + acts + '</div>' +
+      '</div>', o);
+  }
+
+  function confirm(o) {
+    return dialog({
+      title: o.title || '确认',
+      message: o.message || '',
+      actions: [
+        { value: 'ok', label: o.ok || '确定', tone: o.danger ? 'danger' : '' },
+        { value: '', label: o.cancel || '取消', tone: 'ghost' }
+      ]
+    }).then(function (v) { return v === 'ok'; });
+  }
+
+  function choice(o) {
+    var acts = (o.options || []).map(function (op) {
+      return { value: op.value, label: op.label, tone: op.tone };
+    });
+    return dialog({ title: o.title, message: o.message || '', actions: acts, cancelable: true });
+  }
+
+  function prompt(o) {
+    return mount(
+      '<div class="mask" data-close="1"></div>' +
+      '<div class="dialog">' +
+      '<div class="dialog__t">' + U.esc(o.title) + '</div>' +
+      (o.message ? '<div class="dialog__m">' + o.message + '</div>' : '') +
+      '<div style="margin-top:14px"><input class="input" id="dlg-input" type="text" maxlength="' + (o.maxlength || 24) + '" value="' + U.esc(o.value || '') + '" placeholder="' + U.esc(o.placeholder || '') + '"></div>' +
+      '<div class="dialog__acts">' +
+      '<button class="btn btn--block" data-value="ok">' + U.esc(o.ok || '确定') + '</button>' +
+      '<button class="btn btn--ghost btn--block" data-close="1">取消</button>' +
+      '</div></div>', o).then(function (v) {
+        if (v == null) return null;
+        var t = String(v).trim();
+        return t ? t : null;
+      });
+  }
+
+  function sheet(o) {
+    return mount(
+      '<div class="mask" data-close="1"></div>' +
+      '<div class="sheet"><div class="sheet__grip"></div>' +
+      (o.title ? '<div class="sheet__t">' + U.esc(o.title) + '</div>' : '') +
+      '<div class="sheet__list">' + (o.body || '') + '</div>' +
+      '</div>', o);
+  }
+
+  var toastTimer = 0;
+  function toast(msg) {
+    var old = document.querySelectorAll('.toast');
+    for (var i = 0; i < old.length; i++) old[i].remove();
+    var el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    document.body.appendChild(el);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      el.classList.add('is-out');
+      setTimeout(function () { el.remove(); }, 240);
+    }, 1900);
+  }
+
+  return { mount: mount, close: close, closeTop: closeTop, closeAll: closeAll, hasOpen: hasOpen, dialog: dialog, confirm: confirm, choice: choice, prompt: prompt, sheet: sheet, toast: toast };
+})();
+
+/* ================= [09] 视图 ================= */
+var VIEWS = {};
+
+function chipTags(tags, cls) {
+  return (tags || []).map(function (t) {
+    return '<span class="chip ' + (cls || '') + '">' + U.esc(t) + '</span>';
+  }).join('');
+}
+function emptyBox(title, desc, icon) {
+  return '<div class="empty"><div class="empty__art">' + (icon || ICO.bowl) + '</div>' +
+    '<div class="empty__t">' + U.esc(title) + '</div>' +
+    (desc ? '<div class="empty__d">' + desc + '</div>' : '') + '</div>';
+}
+
+VIEWS.gate = function () {
+  var schemes = M.Scheme.list();
+  var b = '<div class="page page--tight">';
+  b += '<div style="padding:8px 2px 20px">' +
+    '<div style="font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--muted)">今天吃什么</div>' +
+    '<div style="font-size:27px;font-weight:700;margin-top:7px;letter-spacing:.01em">先选一个场景</div>' +
+    '<div class="hint" style="margin-top:8px">在家做饭和公司点单各有各的池子，互不干扰。</div>' +
+    '</div>';
+
+  if (!schemes.length) {
+    b += emptyBox('还没有方案', '建两个方案，比如「在家」和「公司」，<br>各自的条目和历史互不影响。', ICO.layers);
+    b += '<button class="btn btn--block" data-act="scheme-new" style="margin-top:6px">新建方案</button>';
+    b += '<button class="btn btn--line btn--block" data-act="backup-open" style="margin-top:10px">从备份导入</button>';
+  } else {
+    b += '<div class="list">';
+    schemes.forEach(function (s) {
+      var ic = M.Scheme.itemCount(s.id);
+      var dc = M.Scheme.draftCount(s.id);
+      var rc = M.Record.list(s.id).length;
+      b += '<button class="row" data-act="pick-scheme" data-id="' + s.id + '">' +
+        '<div class="row__body">' +
+        '<div class="row__title"><span>' + U.esc(s.name) + '</span></div>' +
+        '<div class="row__sub">' + ic + ' 个条目 · ' + rc + ' 次记录</div>' +
+        '</div>' +
+        (dc ? '<span class="chip chip--accent">草稿 ' + dc + '</span>' : '') +
+        '<span class="row__chev">' + ICO.chev + '</span>' +
+        '</button>';
+    });
+    b += '</div>';
+    b += '<div class="btnrow" style="margin-top:16px">' +
+      '<button class="btn btn--ghost" data-act="scheme-new">新建方案</button>' +
+      '<button class="btn btn--line" data-act="backup-open">导入备份</button>' +
+      '</div>';
+  }
+  b += '</div>';
+  return { title: '菜一品', sub: '选择方案', back: false, action: null, body: b, tab: null };
+};
+
+VIEWS.meal = function (p) {
+  var sid = p.schemeId || SESSION.schemeId;
+  var sc = M.Scheme.get(sid);
+  if (!sc) return VIEWS.gate();
+  SESSION.schemeId = sid;
+  var draft = M.Draft.get(sid);
+  var n = draft.items.length;
+  var full = n >= K.MAX_DRAFT;
+
+  var b = '<div class="page page--tight">';
+
+  b += '<div class="card card--flat" style="padding:14px 16px;margin-bottom:14px">' +
+    '<div class="counter"><span class="counter__t">本次选餐</span>' +
+    '<div class="counter__bar"><div class="counter__fill" style="width:' + Math.round(n / K.MAX_DRAFT * 100) + '%"></div></div>' +
+    '<span class="counter__t mono">' + n + ' / ' + K.MAX_DRAFT + '</span></div>' +
+    (n === 0
+      ? '<div class="hint" style="margin-top:9px">还没加菜。下面三种方式，随便挑一种开始。</div>'
+      : '<div class="hint" style="margin-top:9px">' + (full ? '已经加满 6 项，移除一项才能继续。' : '还可以再加 ' + (K.MAX_DRAFT - n) + ' 项。') + '</div>') +
+    '</div>';
+
+  if (n) {
+    b += '<div class="draft">';
+    draft.items.forEach(function (x, i) {
+      b += '<div class="draft__item">' +
+        '<span class="draft__idx mono">' + (i + 1) + '</span>' +
+        '<span class="draft__name">' + U.esc(x.name) + '</span>' +
+        (x.source === 'builtin' ? '<span class="chip chip--new">菜库</span>' : '') +
+        '<button class="draft__del" data-act="draft-del" data-i="' + i + '" aria-label="移除">' + ICO.close + '</button>' +
+        '</div>';
+    });
+    b += '</div>';
+  }
+
+  b += '<div class="sec">添加方式</div>';
+  b += '<div class="ways">';
+  b += '<button class="way" data-act="go-picker"' + (full ? ' disabled' : '') + '>' +
+    '<div class="way__ic">' + ICO.hand + '</div>' +
+    '<div class="way__t">手动选</div>' +
+    '<div class="way__d">从本方案条目里点</div></button>';
+  b += '<button class="way" data-act="rand-custom"' + (full ? ' disabled' : '') + '>' +
+    '<div class="way__ic">' + ICO.dice + '</div>' +
+    '<div class="way__t">随机本方案</div>' +
+    '<div class="way__d">自己攒的菜里抽一道</div></button>';
+  b += '<button class="way way--wide" data-act="rand-builtin"' + (full ? ' disabled' : '') + '>' +
+    '<div class="way__ic">' + ICO.book + '</div>' +
+    '<div class="way__body"><div class="way__t">随机内置菜库</div>' +
+    '<div class="way__d">从 ' + BUILTIN_LIB.list.length + ' 道菜里抽一道还没加过的</div></div>' +
+    '<span class="row__chev">' + ICO.chev + '</span></button>';
+  b += '</div>';
+
+  b += '<button class="row row--btn" data-act="go-items" style="margin-top:12px;background:transparent;border-style:dashed">' +
+    '<div class="row__body"><div class="row__title"><span>管理本方案条目</span></div>' +
+    '<div class="row__sub">共 ' + M.Scheme.itemCount(sid) + ' 条，可增删改</div></div>' +
+    '<span class="row__chev">' + ICO.chev + '</span></button>';
+
+  b += '<div class="cta">' +
+    '<button class="btn btn--block" data-act="confirm-meal"' + (n ? '' : ' disabled') + '>确认本次选餐</button>' +
+    '</div>';
+
+  b += '</div>';
+  return {
+    title: sc.name, sub: '本次选餐', back: false,
+    action: { label: '切换', act: 'switch-scheme' },
+    body: b, tab: 'meal'
+  };
+};
+
+VIEWS.picker = function (p) {
+  var sid = p.schemeId;
+  var list = M.Item.list(sid);
+  var sel = p.sel || null;
+  var draftKeys = {};
+  M.Draft.get(sid).items.forEach(function (x) { draftKeys[U.norm(x.name)] = 1; });
+
+  var b = '<div class="page">';
+  if (!list.length) {
+    b += emptyBox('这个方案还没有条目', '先去「管理条目」添加几个常吃的，<br>或者直接用内置菜库随机。', ICO.list);
+    b += '<button class="btn btn--block" data-act="go-items">去添加条目</button>';
+    b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:10px">返回</button>';
+    return { title: '手动选', back: true, body: b, tab: null };
+  }
+  b += '<div class="hint" style="margin:0 2px 12px">点一个条目，再点下方「加入选餐」。</div>';
+  b += '<div class="list">';
+  list.forEach(function (it) {
+    var inDraft = draftKeys[U.norm(it.name)];
+    var on = sel === it.id;
+    b += '<button class="row' + (on ? ' is-on' : '') + (it.enabled ? '' : ' is-off') + '" data-act="pick-one" data-id="' + it.id + '">' +
+      '<span class="row__num mono">' + (on ? '✓' : (it.type === 'shop' ? '店' : '菜')) + '</span>' +
+      '<div class="row__body">' +
+      '<div class="row__title"><span>' + U.esc(it.name) + '</span></div>' +
+      '<div class="row__sub">' + (it.tags.length ? U.esc(it.tags.join(' · ')) : '未打标签') + '</div>' +
+      '</div>' +
+      (inDraft ? '<span class="chip chip--accent">已加入</span>' : '') +
+      (it.enabled ? '' : '<span class="chip chip--off">停用</span>') +
+      '</button>';
+  });
+  b += '</div>';
+  b += '<div class="cta"><div class="btnrow">' +
+    '<button class="btn" data-act="picker-add"' + (sel ? '' : ' disabled') + '>加入选餐</button>' +
+    '<button class="btn btn--ghost" data-act="picker-again">再次选择</button>' +
+    '</div></div>';
+  b += '</div>';
+  return { title: '手动选', sub: '点选后加入', back: true, body: b, tab: null };
+};
+
+VIEWS.random = function (p) {
+  var sid = p.schemeId;
+  var it = p.item;
+  if (!it) return VIEWS.meal({ schemeId: sid });
+  var isLib = p.mode === 'builtin';
+  var b = '<div class="page">';
+  b += '<div class="draw is-pop">' +
+    '<span class="draw__tag">' + (isLib ? '内置菜库' : '本方案') + '</span>' +
+    '<div class="draw__name">' + U.esc(it.name) + '</div>' +
+    '<div class="draw__sub">' + (it.category ? U.esc(it.category) : '自定义条目') + '</div>' +
+    '<div class="draw__chips">' + chipTags(it.tags) + '</div>' +
+    '</div>';
+
+  b += '<div class="cta" style="margin-top:18px">';
+  b += '<button class="btn btn--block" data-act="rand-add">加入选餐</button>';
+  b += '<div class="btnrow" style="margin-top:10px">' +
+    '<button class="btn btn--ghost" data-act="rand-again">随机另一个</button>' +
+    '<button class="btn btn--line" data-act="back">先不加</button>' +
+    '</div>';
+  if (isLib) {
+    b += '<button class="btn btn--line btn--block" data-act="rand-save" style="margin-top:10px">同时存入本方案</button>';
+  }
+  b += '</div>';
+  b += '</div>';
+  return { title: isLib ? '随机菜库' : '随机本方案', back: true, body: b, tab: null };
+};
+
+VIEWS.result = function (p) {
+  var rec = M.Record.get(p.recordId);
+  if (!rec) return VIEWS.meal({ schemeId: p.schemeId || SESSION.schemeId });
+  var b = '<div class="page">';
+  b += '<div class="draw is-pop" style="padding:26px 18px 22px">' +
+    '<span class="draw__tag">本次确定</span>' +
+    '<div class="draw__name" style="font-size:22px;margin:12px 0 4px">一共 ' + rec.items.length + ' 项</div>' +
+    '<div class="draw__sub">' + U.esc(U.fmtTime(rec.confirmedAt)) + '</div>' +
+    '</div>';
+
+  b += '<div class="draft" style="margin-top:16px">';
+  rec.items.forEach(function (x, i) {
+    b += '<div class="draft__item">' +
+      '<span class="draft__idx mono">' + (i + 1) + '</span>' +
+      '<span class="draft__name">' + U.esc(x.name) + '</span>' +
+      (x.source === 'builtin' ? '<span class="chip chip--new">菜库</span>' : '') +
+      '</div>';
+  });
+  b += '</div>';
+
+  b += '<div class="btnrow" style="margin-top:18px">' +
+    '<button class="btn" data-act="result-again">再来一轮</button>' +
+    '<button class="btn btn--ghost" data-act="go-history">看历史</button>' +
+    '</div>';
+  b += '<div class="hint" style="margin-top:14px;text-align:center">这顿记下了。下次打开还能在「历史」里翻到。</div>';
+  b += '</div>';
+  return { title: '搞定', sub: '本次结果', back: true, body: b, tab: null };
+};
+VIEWS.items = function (p) {
+  var sid = p.schemeId;
+  var sc = M.Scheme.get(sid);
+  var list = M.Item.list(sid);
+  var b = '<div class="page">';
+  b += '<div class="hint" style="margin:0 2px 12px">停用的条目不会出现在「随机本方案」里，但仍可手动选择。</div>';
+  if (!list.length) {
+    b += emptyBox('还没有条目', '把常吃的加进来，随机才有东西可抽。', ICO.list);
+  } else {
+    b += '<div class="list">';
+    list.forEach(function (it) {
+      b += '<div class="row' + (it.enabled ? '' : ' is-off') + '">' +
+        '<button data-act="item-edit" data-id="' + it.id + '" style="flex:1 1 auto;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit">' +
+        '<div class="row__title"><span>' + U.esc(it.name) + '</span>' +
+        (it.source === 'builtin' ? '<span class="chip chip--new">菜库</span>' : '') + '</div>' +
+        '<div class="row__sub">' + (it.type === 'shop' ? '店铺' : '菜品') +
+        (it.tags.length ? ' · ' + U.esc(it.tags.join(' · ')) : '') + '</div>' +
+        '</button>' +
+        '<button class="switch' + (it.enabled ? ' is-on' : '') + '" data-act="item-toggle" data-id="' + it.id + '" aria-label="启用开关"></button>' +
+        '</div>';
+    });
+    b += '</div>';
+  }
+  b += '<div class="btnrow" style="margin-top:16px">' +
+    '<button class="btn" data-act="item-new">新增条目</button>' +
+    '<button class="btn btn--ghost" data-act="back">返回</button>' +
+    '</div>';
+  b += '</div>';
+  return { title: '条目管理', sub: sc ? sc.name : '', back: true, body: b, tab: null };
+};
+
+VIEWS.itemEdit = function (p) {
+  var isNew = !p.itemId;
+  var it = isNew ? null : M.Item.get(p.itemId);
+  if (!isNew && !it) return VIEWS.items({ schemeId: p.schemeId });
+  var key = p.itemId || 'new';
+  if (TMP.formFor !== key) {
+    TMP.form = {
+      name: it ? it.name : '',
+      type: it ? it.type : 'dish',
+      tags: it ? it.tags.slice() : [],
+      enabled: it ? it.enabled : true
+    };
+    TMP.formFor = key;
+  }
+  var f = TMP.form;
+
+  function tagGroup(label, arr) {
+    return '<div class="field"><label class="field__label">' + label + '</label><div class="tagpick">' +
+      arr.map(function (t) {
+        var on = f.tags.indexOf(t) >= 0;
+        return '<button class="tag' + (on ? ' is-on' : '') + '" data-act="form-tag" data-tag="' + U.esc(t) + '">' + U.esc(t) + '</button>';
+      }).join('') + '</div></div>';
+  }
+
+  var b = '<div class="page">';
+  b += '<div class="field"><label class="field__label">名称</label>' +
+    '<input class="input" id="f-name" type="text" maxlength="24" value="' + U.esc(f.name) + '" placeholder="比如 番茄炒蛋 / 楼下小面"></div>';
+  b += '<div class="field"><label class="field__label">类型</label>' +
+    '<div class="seg">' +
+    '<button class="' + (f.type === 'dish' ? 'is-on' : '') + '" data-act="form-type" data-v="dish">菜品</button>' +
+    '<button class="' + (f.type === 'shop' ? 'is-on' : '') + '" data-act="form-type" data-v="shop">店铺</button>' +
+    '</div></div>';
+  b += tagGroup('口味', K.TAG_VOCAB['口味']);
+  b += tagGroup('食材', K.TAG_VOCAB['食材']);
+  b += tagGroup('场景', K.TAG_VOCAB['场景']);
+  b += '<div class="hint hint--pad" style="margin-top:-6px;margin-bottom:18px">标签可以一个都不选，最多 3 个。</div>';
+  b += '<div class="row" style="border:0;background:transparent;padding:0 4px 0 0">' +
+    '<div class="row__body"><div class="row__title"><span>参与随机</span></div>' +
+    '<div class="row__sub">关闭后只在手动选择里出现</div></div>' +
+    '<button class="switch' + (f.enabled ? ' is-on' : '') + '" data-act="form-enabled" aria-label="参与随机"></button></div>';
+
+  b += '<div class="cta cta--static">' +
+    '<button class="btn btn--block" data-act="form-save">' + (isNew ? '添加' : '保存') + '</button>' +
+    (isNew ? '' : '<button class="btn btn--danger-ghost btn--block" data-act="item-del" style="margin-top:10px">删除这个条目</button>') +
+    '</div>';
+  b += '</div>';
+  return { title: isNew ? '新增条目' : '编辑条目', back: true, body: b, tab: null };
+};
+
+function libListHtml(p) {
+  var q = U.norm(p.q || ''), cat = p.cat || 'all', tag = p.tag || 'all';
+  var used = M.Library.usedKeys();
+  var hit = BUILTIN_LIB.list.filter(function (d) {
+    if (cat !== 'all' && d.category !== cat) return false;
+    if (tag !== 'all' && d.tags.indexOf(tag) < 0) return false;
+    if (q && U.norm(d.name).indexOf(q) < 0) return false;
+    return true;
+  });
+  if (!hit.length) return emptyBox('没有匹配的菜', '换个关键词或清掉筛选试试。', ICO.search);
+  var html = '<div class="hint" style="margin:0 2px 10px">共 ' + hit.length + ' 道</div><div class="list">';
+  hit.forEach(function (d) {
+    var isUsed = !!used[U.norm(d.name)];
+    html += '<div class="row">' +
+      '<div class="row__body"><div class="row__title"><span>' + U.esc(d.name) + '</span></div>' +
+      '<div class="row__sub">' + U.esc(d.category) + ' · ' + U.esc(d.tags.join(' · ')) + '</div></div>' +
+      (isUsed ? '<span class="chip chip--accent">已在方案</span>' : '<span class="chip chip--off">未加入</span>') +
+      '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+VIEWS.library = function (p) {
+  var q = p.q || '', cat = p.cat || 'all', tag = p.tag || 'all';
+  var b = '<div class="page">';
+  b += '<div class="searchbar">' + ICO.search +
+    '<input class="input" id="lib-q" type="search" value="' + U.esc(q) + '" placeholder="搜菜名，比如 鱼"></div>';
+
+  b += '<div class="filters">';
+  b += '<button class="tag' + (cat === 'all' ? ' is-on' : '') + '" data-act="lib-cat" data-v="all">全部菜系</button>';
+  K.CATEGORIES.forEach(function (c) {
+    b += '<button class="tag' + (cat === c ? ' is-on' : '') + '" data-act="lib-cat" data-v="' + U.esc(c) + '">' + U.esc(c) + '</button>';
+  });
+  b += '</div>';
+
+  b += '<div class="filters">';
+  b += '<button class="tag' + (tag === 'all' ? ' is-on' : '') + '" data-act="lib-tag" data-v="all">全部标签</button>';
+  K.TAG_ALL.forEach(function (t) {
+    b += '<button class="tag' + (tag === t ? ' is-on' : '') + '" data-act="lib-tag" data-v="' + U.esc(t) + '">' + U.esc(t) + '</button>';
+  });
+  b += '</div>';
+
+  b += '<div id="lib-list">' + libListHtml(p) + '</div>';
+  b += '</div>';
+  return { title: '内置菜库', sub: BUILTIN_LIB.list.length + ' 道 · 离线可查', back: true, body: b, tab: null };
+};
+
+VIEWS.history = function () {
+  var sid = SESSION.schemeId;
+  var sc = M.Scheme.get(sid);
+  if (!sc) return VIEWS.gate();
+  var recs = M.Record.list(sid);
+  var b = '<div class="page page--tight">';
+  b += '<div class="hint" style="margin:0 2px 14px">只保留最近 ' + K.MAX_RECORDS + ' 次，新的进来、最旧的自动清掉。当前方案：<b style="color:var(--ink-2)">' + U.esc(sc.name) + '</b></div>';
+  if (!recs.length) {
+    b += emptyBox('暂无历史记录', '确认一次选餐后，这里会留下记录。', ICO.clock);
+  } else {
+    b += '<div class="list">';
+    recs.forEach(function (r) {
+      b += '<div class="rec"><div class="rec__head">' +
+        '<span class="rec__time">' + U.esc(U.fmtTime(r.confirmedAt)) + '</span>' +
+        '<span class="rec__n">' + r.items.length + ' 项</span></div>' +
+        '<div class="rec__items">' +
+        r.items.map(function (x) {
+          return '<span class="rec__item' + (x.source === 'builtin' ? '' : ' is-custom') + '"><i></i>' + U.esc(x.name) + '</span>';
+        }).join('') +
+        '</div></div>';
+    });
+    b += '</div>';
+    b += '<button class="btn btn--line btn--block" data-act="history-clear" style="margin-top:16px">清空本方案历史</button>';
+  }
+  b += '</div>';
+  return { title: '历史', sub: sc.name, back: false, action: null, body: b, tab: 'history' };
+};
+
+VIEWS.settings = function () {
+  var st = M.S();
+  var b = '<div class="page page--tight">';
+  b += '<div class="stat">' +
+    '<div class="stat__c"><div class="stat__n">' + st.schemes.length + '</div><div class="stat__l">方案</div></div>' +
+    '<div class="stat__c"><div class="stat__n">' + st.items.length + '</div><div class="stat__l">条目</div></div>' +
+    '<div class="stat__c"><div class="stat__n">' + st.records.length + '</div><div class="stat__l">历史</div></div>' +
+    '</div>';
+
+  if (!STORE.available) {
+    b += '<div class="banner banner--warn"><span>当前浏览器禁止本地存储，数据只在本次会话里有效。请尽快导出备份。</span></div>';
+  }
+  var d = U.daysSince(st.settings.lastBackupAt);
+  if (st.schemes.length && (d === null || d >= K.BACKUP_WARN_DAYS)) {
+    b += '<div class="banner"><span>' + (d === null ? '还没导出过备份。' : '上次导出是 ' + d + ' 天前。') +
+      '手机清缓存会带走全部数据，建议现在导一份。</span></div>';
+  }
+
+  b += '<div class="groups">' +
+    '<button class="group" data-act="go-schemes"><span class="group__ic">' + ICO.layers + '</span>' +
+    '<span class="group__t">方案管理<div class="group__d">新建、重命名、删除</div></span><span class="row__chev">' + ICO.chev + '</span></button>' +
+    '<button class="group" data-act="go-items"><span class="group__ic">' + ICO.list + '</span>' +
+    '<span class="group__t">条目管理<div class="group__d">当前方案 ' + M.itemsOf(SESSION.schemeId || '').length + ' 条</div></span><span class="row__chev">' + ICO.chev + '</span></button>' +
+    '<button class="group" data-act="backup-open"><span class="group__ic">' + ICO.save + '</span>' +
+    '<span class="group__t">数据备份<div class="group__d">导出 / 导入 JSON</div></span><span class="row__chev">' + ICO.chev + '</span></button>' +
+    '<button class="group" data-act="go-library"><span class="group__ic">' + ICO.book + '</span>' +
+    '<span class="group__t">内置菜库<div class="group__d">' + BUILTIN_LIB.list.length + ' 道，可筛选浏览</div></span><span class="row__chev">' + ICO.chev + '</span></button>' +
+    '</div>';
+
+  b += '<div class="groups" style="margin-top:14px">' +
+    '<button class="group" data-act="go-about"><span class="group__ic">' + ICO.info + '</span>' +
+    '<span class="group__t">关于<div class="group__d">版本 ' + K.APP_VERSION + ' · 数据说明</div></span><span class="row__chev">' + ICO.chev + '</span></button>' +
+    '</div>';
+
+  b += '<div class="hint" style="margin-top:18px;text-align:center">全部数据只存在这台设备的浏览器里，不上传、不同步。</div>';
+  b += '</div>';
+  return { title: '设置', back: false, body: b, tab: 'settings' };
+};
+
+VIEWS.schemes = function () {
+  var list = M.Scheme.list();
+  var cur = SESSION.schemeId;
+  var b = '<div class="page">';
+  b += '<div class="hint" style="margin:0 2px 12px">最多 20 个方案，至少保留 1 个。</div>';
+  b += '<div class="list">';
+  list.forEach(function (s) {
+    b += '<div class="row">' +
+      '<div class="row__body"><div class="row__title"><span>' + U.esc(s.name) + '</span>' +
+      (s.id === cur ? '<span class="chip chip--accent">当前</span>' : '') + '</div>' +
+      '<div class="row__sub">' + M.Scheme.itemCount(s.id) + ' 个条目 · ' + M.Record.list(s.id).length + ' 次记录</div></div>' +
+      '<div class="row__meta">' +
+      '<button class="btn btn--sm btn--ghost" data-act="scheme-rename" data-id="' + s.id + '">改名</button>' +
+      '<button class="btn btn--sm btn--danger-ghost" data-act="scheme-del" data-id="' + s.id + '">删除</button>' +
+      '</div></div>';
+  });
+  b += '</div>';
+  b += '<button class="btn btn--block" data-act="scheme-new" style="margin-top:16px">新建方案</button>';
+  b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:10px">返回</button>';
+  b += '</div>';
+  return { title: '方案管理', back: true, body: b, tab: null };
+};
+
+VIEWS.backup = function () {
+  var st = M.S();
+  var b = '<div class="page">';
+  b += '<div class="card card--flat" style="margin-bottom:14px">' +
+    '<div style="font-size:14.5px;font-weight:700;margin-bottom:6px">导出备份</div>' +
+    '<div class="hint">把方案、条目、最近 10 次历史存成一个 JSON 文件。' +
+    (st.settings.lastBackupAt ? '上次导出：' + U.esc(U.fmtTime(st.settings.lastBackupAt)) + '。' : '还没导出过。') +
+    '</div>' +
+    '<div class="btnrow" style="margin-top:14px">' +
+    '<button class="btn" data-act="backup-export">下载文件</button>' +
+    '<button class="btn btn--ghost" data-act="backup-copy">复制内容</button>' +
+    '</div>' +
+    '<div class="hint" style="margin-top:10px;font-size:11.5px">微信里「下载文件」可能没反应，用「复制内容」粘到文件传输助手保存最稳。</div>' +
+    '</div>';
+
+  b += '<div class="card card--flat">' +
+    '<div style="font-size:14.5px;font-weight:700;margin-bottom:6px">导入备份</div>' +
+    '<div class="hint">导入会<b style="color:var(--danger)">整体覆盖</b>当前全部数据，操作前会再确认一次。备份里有你的口味偏好，别随便发出去。</div>' +
+    '<div class="btnrow" style="margin-top:14px">' +
+    '<button class="btn btn--line" data-act="backup-file">选文件导入</button>' +
+    '<button class="btn btn--line" data-act="backup-paste">粘贴内容导入</button>' +
+    '</div>' +
+    '<input type="file" id="file-input" accept=".json,application/json,text/plain" style="display:none">' +
+    '</div>';
+
+  b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:16px">返回</button>';
+  b += '</div>';
+  return { title: '数据备份', back: true, body: b, tab: null };
+};
+
+VIEWS.about = function () {
+  var b = '<div class="page">';
+  b += '<div class="card card--dot" style="text-align:center;padding:26px 18px;margin-bottom:16px">' +
+    '<div style="font-size:21px;font-weight:700;letter-spacing:.02em">菜一品</div>' +
+    '<div class="hint" style="margin-top:6px">随机选餐，凑齐一顿</div>' +
+    '<div class="chip chip--accent" style="margin-top:12px">版本 ' + K.APP_VERSION + '</div>' +
+    '</div>';
+
+  b += '<div class="card card--flat">' +
+    '<div class="kv"><span class="kv__k">内置菜库</span><span class="kv__v">' + BUILTIN_LIB.list.length + ' 道 · v' + U.esc(BUILTIN_LIB.meta.version) + '</span></div>' +
+    '<div class="kv"><span class="kv__k">每餐上限</span><span class="kv__v">' + K.MAX_DRAFT + ' 项</span></div>' +
+    '<div class="kv"><span class="kv__k">历史留存</span><span class="kv__v">近 ' + K.MAX_RECORDS + ' 次 / 方案</span></div>' +
+    '<div class="kv"><span class="kv__k">近期降权</span><span class="kv__v">×' + K.PENALTY + '（候选 ≤ ' + K.SMALL_POOL + ' 时纯随机）</span></div>' +
+    '<div class="kv"><span class="kv__k">本地占用</span><span class="kv__v mono">' + (STORE.rawSize() / 1024).toFixed(1) + ' KB</span></div>' +
+    '<div class="kv"><span class="kv__k">存储状态</span><span class="kv__v">' + (STORE.available ? '可写入' : '不可写入') + '</span></div>' +
+    '</div>';
+
+  b += '<div class="sec">数据说明</div>';
+  b += '<div class="hint hint--pad">全部方案、条目、历史只保存在本机浏览器，不上传、不联网、不同步。' +
+    '清除浏览器数据、微信清理缓存、换设备都会导致数据消失，定期导出备份是唯一的保命手段。' +
+    '内置菜库只含菜名与自编标签，不含任何菜谱描述、做法或图片。</div>';
+
+  b += '<div class="sec">危险操作</div>';
+  b += '<button class="btn btn--danger-ghost btn--block" data-act="wipe-all">清空全部数据</button>';
+  b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:10px">返回</button>';
+  b += '</div>';
+  return { title: '关于', back: true, body: b, tab: null };
+};
+/* ================= [10] 业务动作 ================= */
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+function repaint() { var c = ROUTER.top(); ROUTER.replace(c.view, c.params); }
+
+function buildBackup() {
+  var st = M.S();
+  return {
+    app: 'caiyipin', kind: 'backup',
+    schemaVersion: K.SCHEMA_VERSION,
+    appVersion: K.APP_VERSION,
+    exportedAt: U.nowISO(),
+    data: { schemes: clone(st.schemes), items: clone(st.items), records: clone(st.records) }
+  };
+}
+
+function parseBackup(text) {
+  if (typeof text !== 'string' || !text.trim()) return { ok: false, msg: '内容为空' };
+  if (text.length > 5 * 1024 * 1024) return { ok: false, msg: K.MSG.E_BACKUP_BIG };
+  var b;
+  try { b = JSON.parse(text); } catch (e) { return { ok: false, msg: '不是合法的 JSON 文本' }; }
+  if (!b || typeof b !== 'object' || b.app !== 'caiyipin' || b.kind !== 'backup') {
+    return { ok: false, msg: '这不是菜一品的备份文件' };
+  }
+  if (!Number.isInteger(b.schemaVersion) || b.schemaVersion < 1) return { ok: false, msg: '备份缺少版本号' };
+  var d = b.data;
+  if (!d || !Array.isArray(d.schemes) || !Array.isArray(d.items) || !Array.isArray(d.records)) {
+    return { ok: false, msg: '备份数据结构不完整' };
+  }
+  if (d.schemes.length > 200 || d.items.length > 20000 || d.records.length > 5000) {
+    return { ok: false, msg: '数据量异常，已拒绝导入' };
+  }
+  var ids = {}, n = 0, i, x;
+  for (i = 0; i < d.schemes.length; i++) {
+    x = d.schemes[i];
+    if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name.trim()) {
+      return { ok: false, msg: '第 ' + (i + 1) + ' 个方案字段缺失' };
+    }
+    ids[x.id] = 1; n++;
+  }
+  if (!n) return { ok: false, msg: '备份里没有任何方案' };
+  var items = [], records = [];
+  for (i = 0; i < d.items.length; i++) {
+    x = d.items[i];
+    if (!x || typeof x.name !== 'string' || !x.name.trim()) return { ok: false, msg: '有条目缺少名称' };
+    if (!x.schemeId || !ids[x.schemeId]) return { ok: false, msg: '有条目挂在不存在的方案上' };
+    if (x.type !== 'dish' && x.type !== 'shop') return { ok: false, msg: '有条目的类型非法' };
+    if (x.source !== 'custom' && x.source !== 'builtin') return { ok: false, msg: '有条目的来源非法' };
+    x.id = (typeof x.id === 'string' && x.id) ? x.id : U.uid('i');
+    items.push(x);
+  }
+  for (i = 0; i < d.records.length; i++) {
+    x = d.records[i];
+    if (!x || !x.schemeId || !ids[x.schemeId]) return { ok: false, msg: '有历史记录挂在不存在的方案上' };
+    if (!Array.isArray(x.items) || !x.items.length) return { ok: false, msg: '有历史记录的内容为空' };
+    records.push(x);
+  }
+  return {
+    ok: true,
+    schemaVersion: b.schemaVersion,
+    appVersion: b.appVersion || '未知',
+    data: { schemes: d.schemes, items: items, records: records }
+  };
+}
+
+function downloadText(text, filename) {
+  try {
+    var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, 4000);
+    return true;
+  } catch (e) { return false; }
+}
+
+function legacyCopy(text) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, ta.value.length);
+    var ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (e) { return false; }
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+
+function markBackedUp() {
+  STORE.commit(function (st) { st.settings.lastBackupAt = U.nowISO(); return { ok: true }; });
+}
+
+function doImport(text) {
+  var parsed = parseBackup(text);
+  if (!parsed.ok) {
+    UI.dialog({
+      title: '导入失败', message: U.esc(parsed.msg || K.MSG.E_BACKUP_FORMAT),
+      actions: [{ value: '', label: '知道了', tone: 'ghost' }]
+    });
+    return;
+  }
+  var incompatible = parsed.schemaVersion > K.SCHEMA_VERSION;
+  var next = function () {
+    var cnt = parsed.data;
+    UI.confirm({
+      title: '覆盖全部数据？',
+      message: '将用 <b>' + cnt.schemes.length + '</b> 个方案 / <b>' + cnt.items.length + '</b> 个条目 / <b>' + cnt.records.length + '</b> 条历史，替换当前全部数据，<b>无法撤销</b>。',
+      ok: '覆盖导入', danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      var r = STORE.replaceAll(parsed.data);
+      if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+      SESSION.schemeId = null;
+      UI.toast('导入完成');
+      ROUTER.resetRoot('gate');
+    });
+  };
+  if (!incompatible) { next(); return; }
+  UI.choice({
+    title: '版本不兼容',
+    message: '当前应用支持 v' + K.SCHEMA_VERSION + '，这份备份是 v' + parsed.schemaVersion + '（应用 ' + U.esc(parsed.appVersion) + '）。<br><br>' +
+      '继续导入后：<br>1）新版本才有的字段和类型会被丢弃；<br>2）部分历史内容可能显示不完整；<br>3）当前全部数据会被替换，无法撤销。<br><br>建议先导出当前数据再决定。',
+    options: [
+      { value: 'overwrite', label: '仍要覆盖导入', tone: 'danger' },
+      { value: '', label: '不导入', tone: 'ghost' }
+    ]
+  }).then(function (c) { if (c === 'overwrite') next(); });
+}
+
+function startRandom(mode) {
+  var sid = SESSION.schemeId;
+  var exclude = {};
+  M.Draft.get(sid).items.forEach(function (x) { exclude[U.norm(x.name)] = 1; });
+  var recent = M.Record.recentKeys(sid);
+  var pool;
+  if (mode === 'builtin') {
+    pool = M.Library.pool();
+  } else {
+    pool = M.Item.list(sid).filter(function (x) { return x.enabled; });
+  }
+  if (!pool.length) {
+    UI.toast(mode === 'builtin' ? '菜库里的菜都已加入方案了，去菜库浏览看看吧' : K.MSG.E_NO_ITEM);
+    return;
+  }
+  var r = RANDOM.pick(pool, { exclude: exclude, recent: recent, last: null });
+  if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_NO_CANDIDATE); return; }
+  ROUTER.push('random', {
+    schemeId: sid, mode: mode,
+    item: {
+      name: r.item.name, category: r.item.category || '', tags: (r.item.tags || []).slice(),
+      type: r.item.type || 'dish',
+      source: mode === 'builtin' ? 'builtin' : 'custom',
+      itemId: mode === 'builtin' ? null : r.item.id
+    }
+  });
+}
+
+var ACTIONS = {
+  back: function () { ROUTER.back(); },
+
+  tab: function (ds) {
+    var t = ds.tab;
+    if (t === 'settings') { ROUTER.resetRoot('settings'); return; }
+    if (!SESSION.schemeId) { ROUTER.resetRoot('gate'); return; }
+    ROUTER.resetRoot(t, { schemeId: SESSION.schemeId });
+  },
+
+  'pick-scheme': function (ds) {
+    SESSION.schemeId = ds.id;
+    ROUTER.resetRoot('meal', { schemeId: ds.id });
+  },
+
+  'switch-scheme': function () {
+    var list = M.Scheme.list();
+    var body = list.map(function (s) {
+      return '<button class="row' + (s.id === SESSION.schemeId ? ' is-on' : '') + '" data-value="' + s.id + '">' +
+        '<div class="row__body"><div class="row__title"><span>' + U.esc(s.name) + '</span></div>' +
+        '<div class="row__sub">' + M.Scheme.itemCount(s.id) + ' 个条目</div></div>' +
+        (s.id === SESSION.schemeId ? '<span class="chip chip--accent">当前</span>' : '') +
+        '</button>';
+    }).join('');
+    body += '<button class="row" data-value="__manage" style="border-style:dashed;background:transparent">' +
+      '<div class="row__body"><div class="row__title"><span>管理方案</span></div>' +
+      '<div class="row__sub">新建、改名、删除</div></div><span class="row__chev">' + ICO.chev + '</span></button>';
+
+    UI.sheet({ title: '切换方案', body: body }).then(function (v) {
+      if (!v) return;
+      if (v === '__manage') { ROUTER.push('schemes'); return; }
+      if (v === SESSION.schemeId) return;
+      var draft = M.Draft.get(SESSION.schemeId);
+      var go = function (id) {
+        SESSION.schemeId = id;
+        if (ROUTER.top().view === 'meal') ROUTER.replace('meal', { schemeId: id });
+        else ROUTER.resetRoot('meal', { schemeId: id });
+      };
+      if (!draft.items.length) { go(v); return; }
+      UI.choice({
+        title: '当前草稿还有 ' + draft.items.length + ' 项',
+        message: '切换方案后，这份没确认的草稿怎么办？',
+        options: [
+          { value: 'keep', label: '暂存着，下次回来继续' },
+          { value: 'drop', label: '直接放弃', tone: 'danger' },
+          { value: '', label: '先不切了', tone: 'ghost' }
+        ]
+      }).then(function (c) {
+        if (!c) return;
+        if (c === 'drop') M.Draft.clear(SESSION.schemeId);
+        go(v);
+      });
+    });
+  },
+
+  'scheme-new': function () {
+    UI.prompt({ title: '新建方案', placeholder: '比如 在家 / 公司', maxlength: 12 }).then(function (name) {
+      if (!name) return;
+      var r = M.Scheme.create(name);
+      if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+      UI.toast('已新建「' + name + '」');
+      repaint();
+    });
+  },
+
+  'scheme-rename': function (ds) {
+    var s = M.Scheme.get(ds.id);
+    if (!s) return;
+    UI.prompt({ title: '重命名方案', value: s.name, maxlength: 12 }).then(function (name) {
+      if (!name) return;
+      var r = M.Scheme.rename(ds.id, name);
+      if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+      repaint();
+    });
+  },
+
+  'scheme-del': function (ds) {
+    var s = M.Scheme.get(ds.id);
+    if (!s) return;
+    UI.confirm({
+      title: '删除「' + s.name + '」？',
+      message: '这个方案的 <b>' + M.Scheme.itemCount(ds.id) + '</b> 个条目和 <b>' + M.Record.list(ds.id).length + '</b> 条历史会一起删除，无法恢复。',
+      ok: '删除', danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      var r = M.Scheme.remove(ds.id);
+      if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+      if (SESSION.schemeId === ds.id) SESSION.schemeId = null;
+      UI.toast('已删除');
+      if (ROUTER.top().view === 'schemes') repaint(); else ROUTER.resetRoot('gate');
+    });
+  },
+
+  'go-schemes': function () { ROUTER.push('schemes'); },
+  'go-items': function () {
+    if (!SESSION.schemeId) { UI.toast(K.MSG.E_NO_SCHEME); return; }
+    ROUTER.push('items', { schemeId: SESSION.schemeId });
+  },
+  'go-library': function () { ROUTER.push('library', { q: '', cat: 'all', tag: 'all' }); },
+  'go-about': function () { ROUTER.push('about'); },
+  'go-history': function () {
+    if (!SESSION.schemeId) { ROUTER.resetRoot('gate'); return; }
+    ROUTER.resetRoot('history', { schemeId: SESSION.schemeId });
+  },
+  'backup-open': function () { ROUTER.push('backup'); },
+
+  'go-picker': function () {
+    ROUTER.push('picker', { schemeId: SESSION.schemeId, sel: null });
+  },
+  'pick-one': function (ds) {
+    ROUTER.replace('picker', { schemeId: SESSION.schemeId, sel: ds.id });
+  },
+  'picker-again': function () {
+    ROUTER.replace('picker', { schemeId: SESSION.schemeId, sel: null });
+  },
+  'picker-add': function () {
+    var p = ROUTER.top().params;
+    var it = M.Item.get(p.sel);
+    if (!it) { UI.toast('先点一个条目'); return; }
+    var r = M.Draft.add(SESSION.schemeId, {
+      name: it.name, category: '', tags: it.tags, type: it.type,
+      source: it.source, itemId: it.id
+    });
+    if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+    UI.toast('已加入「' + it.name + '」');
+    ROUTER.back();
+  },
+
+  'rand-custom': function () { startRandom('custom'); },
+  'rand-builtin': function () { startRandom('builtin'); },
+  'rand-again': function () {
+    var p = ROUTER.top().params;
+    var exclude = {};
+    M.Draft.get(p.schemeId).items.forEach(function (x) { exclude[U.norm(x.name)] = 1; });
+    var recent = M.Record.recentKeys(p.schemeId);
+    var pool = p.mode === 'builtin'
+      ? M.Library.pool()
+      : M.Item.list(p.schemeId).filter(function (x) { return x.enabled; });
+    if (!pool.length) { UI.toast(K.MSG.E_NO_CANDIDATE); return; }
+    var r = RANDOM.pick(pool, { exclude: exclude, recent: recent, last: p.item.name });
+    if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_NO_CANDIDATE); return; }
+    ROUTER.replace('random', {
+      schemeId: p.schemeId, mode: p.mode,
+      item: {
+        name: r.item.name, category: r.item.category || '', tags: (r.item.tags || []).slice(),
+        type: r.item.type || 'dish',
+        source: p.mode === 'builtin' ? 'builtin' : 'custom',
+        itemId: p.mode === 'builtin' ? null : r.item.id
+      }
+    });
+  },
+  'rand-add': function () {
+    var p = ROUTER.top().params;
+    var r = M.Draft.add(p.schemeId, p.item);
+    if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+    UI.toast('已加入「' + p.item.name + '」');
+    ROUTER.back();
+  },
+  'rand-save': function () {
+    var p = ROUTER.top().params;
+    var r = M.Draft.add(p.schemeId, p.item);
+    if (!r.ok) {
+      UI.toast(K.MSG[r.code] || K.MSG.E_FAIL);
+      return;
+    }
+    var c = M.Item.create({
+      schemeId: p.schemeId, name: p.item.name, type: 'dish',
+      tags: p.item.tags, source: 'builtin'
+    });
+    UI.toast(c.ok ? '已加入选餐，并存进本方案' : '已加入选餐（本方案已有同名的了）');
+    ROUTER.back();
+  },
+
+  'draft-del': function (ds) {
+    var r = M.Draft.removeAt(SESSION.schemeId, Number(ds.i));
+    if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+    repaint();
+  },
+
+  'confirm-meal': function () {
+    var r = M.Record.confirm(SESSION.schemeId);
+    if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+    ROUTER.push('result', { recordId: r.id, schemeId: SESSION.schemeId });
+  },
+  'result-again': function () { ROUTER.back(); },
+
+  'item-new': function () {
+    TMP.formFor = null;
+    ROUTER.push('itemEdit', { schemeId: SESSION.schemeId, itemId: null });
+  },
+  'item-edit': function (ds) {
+    TMP.formFor = null;
+    ROUTER.push('itemEdit', { schemeId: SESSION.schemeId, itemId: ds.id });
+  },
+  'item-toggle': function (ds) {
+    var r = M.Item.toggle(ds.id);
+    if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+    repaint();
+  },
+  'item-del': function () {
+    var p = ROUTER.top().params;
+    var it = M.Item.get(p.itemId);
+    if (!it) return;
+    UI.confirm({
+      title: '删除「' + it.name + '」？', message: '历史记录里仍然保留这条的名字，不会受影响。',
+      ok: '删除', danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      M.Item.remove(p.itemId);
+      TMP.formFor = null;
+      UI.toast('已删除');
+      ROUTER.back();
+    });
+  },
+
+  'form-type': function (ds, el) {
+    TMP.form.type = ds.v;
+    var btns = el.parentNode.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('is-on', btns[i] === el);
+  },
+  'form-tag': function (ds, el) {
+    var t = ds.tag, arr = TMP.form.tags, i = arr.indexOf(t);
+    if (i >= 0) { arr.splice(i, 1); el.classList.remove('is-on'); return; }
+    if (arr.length >= 3) { UI.toast('最多选 3 个标签'); return; }
+    arr.push(t); el.classList.add('is-on');
+  },
+  'form-enabled': function (ds, el) {
+    TMP.form.enabled = !TMP.form.enabled;
+    el.classList.toggle('is-on', TMP.form.enabled);
+  },
+  'form-save': function () {
+    var p = ROUTER.top().params;
+    var nameEl = document.getElementById('f-name');
+    var name = nameEl ? nameEl.value : '';
+    TMP.form.name = name;
+    var r;
+    if (p.itemId) {
+      r = M.Item.update(p.itemId, { name: name, type: TMP.form.type, tags: TMP.form.tags, enabled: TMP.form.enabled });
+    } else {
+      r = M.Item.create({
+        schemeId: p.schemeId, name: name, type: TMP.form.type,
+        tags: TMP.form.tags, enabled: TMP.form.enabled, source: 'custom'
+      });
+    }
+    if (!r.ok) { UI.toast(K.MSG[r.code] || K.MSG.E_FAIL); return; }
+    TMP.formFor = null;
+    UI.toast(p.itemId ? '已保存' : '已添加');
+    ROUTER.back();
+  },
+
+  'lib-cat': function (ds) {
+    var p = ROUTER.top().params;
+    ROUTER.replace('library', { q: p.q || '', cat: ds.v, tag: p.tag || 'all' });
+  },
+  'lib-tag': function (ds) {
+    var p = ROUTER.top().params;
+    ROUTER.replace('library', { q: p.q || '', cat: p.cat || 'all', tag: ds.v });
+  },
+
+  'history-clear': function () {
+    var sc = M.Scheme.get(SESSION.schemeId);
+    UI.confirm({
+      title: '清空「' + (sc ? sc.name : '') + '」的历史？',
+      message: '只清空当前方案的 ' + M.Record.list(SESSION.schemeId).length + ' 条记录，其他方案不受影响。清空后无法恢复。',
+      ok: '清空', danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      M.Record.clear(SESSION.schemeId);
+      UI.toast('已清空');
+      repaint();
+    });
+  },
+
+  'backup-export': function () {
+    var text = JSON.stringify(buildBackup(), null, 2);
+    var ok = downloadText(text, 'caiyipin-backup-' + U.stamp() + '.json');
+    if (!ok) { UI.toast('下载没成功，改用「复制内容」吧'); return; }
+    markBackedUp();
+    UI.toast('已导出');
+    repaint();
+  },
+  'backup-copy': function () {
+    var text = JSON.stringify(buildBackup(), null, 2);
+    copyText(text).then(function (ok) {
+      if (ok) { markBackedUp(); UI.toast('已复制，粘贴到文件传输助手保存'); repaint(); }
+      else UI.toast('复制失败，试试「下载文件」');
+    });
+  },
+  'backup-file': function () {
+    var el = document.getElementById('file-input');
+    if (el) el.click();
+  },
+  'backup-paste': function () {
+    UI.mount(
+      '<div class="mask" data-close="1"></div>' +
+      '<div class="dialog">' +
+      '<div class="dialog__t">粘贴备份内容</div>' +
+      '<div class="dialog__m">把之前复制出去的整段 JSON 贴进来。</div>' +
+      '<div style="margin-top:12px"><textarea class="input" id="dlg-input" placeholder="{"app":"caiyipin", ...}"></textarea></div>' +
+      '<div class="dialog__acts">' +
+      '<button class="btn btn--block" data-value="ok">导入</button>' +
+      '<button class="btn btn--ghost btn--block" data-close="1">取消</button>' +
+      '</div></div>'
+    ).then(function (v) {
+      if (v == null) return;
+      if (!String(v).trim()) { UI.toast('内容是空的'); return; }
+      doImport(String(v));
+    });
+  },
+
+  'wipe-all': function () {
+    UI.confirm({
+      title: '清空全部数据？',
+      message: '所有方案、条目、历史都会被删除，<b>无法恢复</b>。清空前建议先导出一份备份。',
+      ok: '继续', danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      UI.confirm({
+        title: '真的确定？', message: '这是最后一次确认。', ok: '清空', danger: true
+      }).then(function (yes2) {
+        if (!yes2) return;
+        STORE.replaceAll({ schemes: [], items: [], records: [] });
+        SESSION.schemeId = null;
+        UI.toast('已清空');
+        ROUTER.resetRoot('gate');
+      });
+    });
+  }
+};
+
+/* ================= [11] 应用与启动 ================= */
+var APP = (function () {
+  function paint() {
+    var cur = ROUTER.top();
+    var fn = VIEWS[cur.view] || VIEWS.gate;
+    var spec;
+    try { spec = fn(cur.params || {}); }
+    catch (err) { console.error(err); spec = VIEWS.gate(); }
+
+    var bar = document.getElementById('appbar');
+    if (!spec.title) {
+      bar.className = 'is-empty';
+      bar.innerHTML = '';
+    } else {
+      bar.className = '';
+      var h = '';
+      h += spec.back
+        ? '<button class="appbar__btn" data-act="back" aria-label="返回">' + ICO.back + '</button>'
+        : '<span class="appbar__spacer"></span>';
+      h += '<div class="appbar__title">' + U.esc(spec.title) +
+        (spec.sub ? '<small>' + U.esc(spec.sub) + '</small>' : '') + '</div>';
+      h += spec.action
+        ? '<button class="appbar__action" data-act="' + spec.action.act + '">' + U.esc(spec.action.label) + '</button>'
+        : '<span class="appbar__spacer"></span>';
+      bar.innerHTML = h;
+    }
+
+    var sc = document.getElementById('screen');
+    sc.innerHTML = spec.body || '';
+
+    var tb = document.getElementById('tabbar');
+    if (!spec.tab) {
+      tb.classList.remove('is-on');
+      tb.innerHTML = '';
+    } else {
+      tb.classList.add('is-on');
+      var tabs = [['meal', '选餐', ICO.bowl], ['history', '历史', ICO.clock], ['settings', '设置', ICO.gear]];
+      tb.innerHTML = tabs.map(function (t) {
+        return '<button class="tab' + (spec.tab === t[0] ? ' is-on' : '') + '" data-act="tab" data-tab="' + t[0] + '">' +
+          t[2] + '<span>' + t[1] + '</span></button>';
+      }).join('');
+    }
+
+    var y = cur.scroll || 0;
+    requestAnimationFrame(function () { sc.scrollTop = y; });
+  }
+
+  function registerSW() {
+    if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+    try {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') { try { reg.update(); } catch (e) { } }
+        });
+      }).catch(function () { });
+    } catch (e) { }
+  }
+
+  function boot() {
+    var loaded = STORE.load();
+    if (!loaded.ok) TMP.loadIssue = loaded.code;
+
+    ROUTER.init(paint, 'gate');
+
+    if (TMP.loadIssue === 'E_CORRUPT' || TMP.loadIssue === 'E_FUTURE') {
+      setTimeout(function () {
+        UI.dialog({
+          title: TMP.loadIssue === 'E_FUTURE' ? '数据版本比当前应用新' : '本地数据读取失败',
+          message: TMP.loadIssue === 'E_FUTURE'
+            ? '这台设备上存着更新版本的数据，当前应用读不了。<br><br>请更新到新版再打开；如果只是临时用，可以先用「导入备份」恢复旧数据（会覆盖）。'
+            : '本地存的数据格式异常，可能已损坏。<br><br>原数据不会被自动删除。你可以先尝试「导入备份」，或清空数据重新开始。',
+          actions: [
+            { value: 'import', label: '去导入备份' },
+            { value: '', label: '先这样', tone: 'ghost' }
+          ]
+        }).then(function (v) { if (v === 'import') ROUTER.push('backup'); });
+      }, 260);
+    }
+
+    registerSW();
+  }
+
+  return { boot: boot, paint: paint };
+})();
+
+/* ================= [12] 全局事件 ================= */
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]');
+  if (!el) return;
+  var fn = ACTIONS[el.getAttribute('data-act')];
+  if (!fn) return;
+  try { fn(el.dataset || {}, el); }
+  catch (err) { console.error(err); UI.toast(K.MSG.E_FAIL); }
+});
+
+document.addEventListener('input', function (e) {
+  if (e.target.id !== 'lib-q') return;
+  var cur = ROUTER.top();
+  if (!cur || cur.view !== 'library') return;
+  cur.params.q = e.target.value;
+  var box = document.getElementById('lib-list');
+  if (box) box.innerHTML = libListHtml(cur.params);
+});
+
+document.addEventListener('change', function (e) {
+  if (e.target.id !== 'file-input') return;
+  var f = e.target.files && e.target.files[0];
+  try { e.target.value = ''; } catch (_) { }
+  if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { UI.toast(K.MSG.E_BACKUP_BIG); return; }
+  var fr = new FileReader();
+  fr.onload = function () { doImport(String(fr.result)); };
+  fr.onerror = function () { UI.toast('文件读取失败'); };
+  fr.readAsText(f);
+});
+
+/* ================= [13] 自测（?debug=1） ================= */
+function selftest() {
+  var out = [], pass = true;
+  function ok(name, cond, extra) {
+    if (!cond) pass = false;
+    out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra ? ' — ' + extra : ''));
+  }
+
+  var pool = [];
+  for (var i = 0; i < 10; i++) pool.push({ name: '菜' + i, category: 'C', tags: [] });
+
+  var exclude = { '菜0': 1, '菜1': 1 };
+  var hitExcluded = 0, cnt = {};
+  for (i = 0; i < 4000; i++) {
+    var r = RANDOM.pick(pool, { exclude: exclude });
+    if (r.item.name === '菜0' || r.item.name === '菜1') hitExcluded++;
+    cnt[r.item.name] = (cnt[r.item.name] || 0) + 1;
+  }
+  ok('排除草稿项', hitExcluded === 0, '命中 ' + hitExcluded);
+
+  var recent = {};
+  for (i = 2; i < 6; i++) recent['菜' + i] = 1;
+  var vs = { plain: 0, pen: 0 };
+  for (i = 0; i < 20000; i++) {
+    var r2 = RANDOM.pick(pool, { exclude: exclude, recent: recent });
+    if (recent[r2.item.name]) vs.pen++; else vs.plain++;
+  }
+  ok('降权生效', vs.plain > vs.pen * 2, '未命中 ' + vs.plain + ' / 命中 ' + vs.pen);
+
+  var small = pool.slice(0, 3), seen = {};
+  for (i = 0; i < 60; i++) {
+    var r3 = RANDOM.pick(small, { recent: { '菜0': 1 } });
+    seen[r3.mode] = (seen[r3.mode] || 0) + 1;
+  }
+  ok('候选≤3 退化纯随机', seen.plain === 60 && !seen.weighted, JSON.stringify(seen));
+
+  var lastHit = 0;
+  for (i = 0; i < 500; i++) {
+    var r4 = RANDOM.pick(pool, { last: '菜5' });
+    if (r4.item.name === '菜5') lastHit++;
+  }
+  ok('重抽不重复上一结果', lastHit === 0, '命中 ' + lastHit);
+
+  var recs = [], base = Date.now();
+  for (i = 0; i < 15; i++) {
+    recs.push({ id: 'r' + i, schemeId: 's1', ts: base + i, confirmedAt: new Date(base + i).toISOString(), items: [{ name: 'X' + i }] });
+  }
+  recs.push({ id: 'rx', schemeId: 's2', ts: base + 99, confirmedAt: new Date(base + 99).toISOString(), items: [{ name: 'Y' }] });
+  var blob = STORE.normalize({
+    schemaVersion: 1,
+    schemes: [{ id: 's1', name: 'A' }, { id: 's2', name: 'B' }],
+    items: [{ id: 'i1', schemeId: 's1', name: '甲', type: 'dish', source: 'custom' },
+    { id: 'i2', schemeId: 'zz', name: '孤儿', type: 'dish', source: 'custom' }],
+    records: recs
+  });
+  var c1 = blob.records.filter(function (x) { return x.schemeId === 's1'; }).length;
+  var c2 = blob.records.filter(function (x) { return x.schemeId === 's2'; }).length;
+  ok('每方案历史裁到 10', c1 === 10 && c2 === 1, 's1=' + c1 + ' s2=' + c2);
+  ok('孤儿条目被丢弃', blob.items.length === 1, 'items=' + blob.items.length);
+  ok('记录按时间倒序', blob.records[0].schemeId === 's2');
+
+  var bad = parseBackup('not json');
+  ok('非法文本被拒', !bad.ok);
+  var wrong = parseBackup(JSON.stringify({ app: 'x', kind: 'backup', schemaVersion: 1, data: { schemes: [], items: [], records: [] } }));
+  ok('非本应用备份被拒', !wrong.ok);
+  var empty = parseBackup(JSON.stringify({ app: 'caiyipin', kind: 'backup', schemaVersion: 1, data: { schemes: [], items: [], records: [] } }));
+  ok('空方案备份被拒', !empty.ok);
+  var good = parseBackup(JSON.stringify(buildBackup()));
+  ok('自身导出可被解析', good.ok, good.ok ? good.schemaVersion : good.msg);
+
+  console.log('%c菜一品 selftest ' + (pass ? 'ALL PASS' : 'HAS FAIL'), 'font-weight:700', '\n' + out.join('\n'));
+  return { pass: pass, lines: out };
+}
+
+if (location.search.indexOf('debug=1') >= 0) {
+  window.__CY = { K: K, U: U, STORE: STORE, M: M, RANDOM: RANDOM, ROUTER: ROUTER, VIEWS: VIEWS, selftest: selftest };
+}
+
+APP.boot();
+</script>
+</body>
+</html>

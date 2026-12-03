@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="r"><rect width="512" height="512" rx="116"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="512" height="512" fill="#7F9C96"/>
+    <g fill="#F5F2EC" opacity="0.14">
+      <circle cx="86" cy="92" r="9"/><circle cx="150" cy="66" r="6"/><circle cx="424" cy="96" r="10"/>
+      <circle cx="462" cy="164" r="6"/><circle cx="58" cy="196" r="7"/><circle cx="392" cy="418" r="8"/>
+      <circle cx="112" cy="424" r="6"/><circle cx="252" cy="452" r="7"/><circle cx="470" cy="300" r="5"/>
+    </g>
+    <ellipse cx="256" cy="262" rx="150" ry="18" fill="#F5F2EC" opacity="0.16"/>
+    <path d="M104 256h304a152 152 0 0 1-304 0Z" fill="#F5F2EC"/>
+    <path d="M104 256h304a152 152 0 0 1-304 0Z" fill="none" stroke="#4F6F69" stroke-opacity="0.12" stroke-width="4"/>
+    <rect x="196" y="404" width="120" height="16" rx="8" fill="#F5F2EC"/>
+    <g stroke="#F5F2EC" stroke-width="13" stroke-linecap="round" fill="none" opacity="0.92">
+      <path d="M206 196c0-30 22-38 22-68"/>
+      <path d="M256 190c0-30 22-38 22-68"/>
+      <path d="M306 196c0-30 22-38 22-68"/>
+    </g>
+  </g>
+</svg>
