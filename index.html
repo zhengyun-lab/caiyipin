@@ -124,6 +124,9 @@ h1,h2,h3,p{margin:0}
 .row__meta{flex:0 0 auto; display:flex; align-items:center; gap:6px}
 .row__chev{flex:0 0 auto; color:var(--muted); opacity:.7; display:grid; place-items:center}
 .row__num{flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:var(--surface-2); color:var(--ink-2); font-size:11px; font-weight:700; display:grid; place-items:center}
+.pickbox{flex:0 0 auto; width:22px; height:22px; border:2px solid var(--line); border-radius:7px; display:grid; place-items:center; color:transparent; font-size:14px; font-weight:700; transition:background .12s, border-color .12s, color .12s}
+.row.is-on .pickbox{background:var(--accent); border-color:var(--accent); color:#fff}
+.row.is-disabled{opacity:.5}
 
 .chip{
   display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px;
@@ -437,7 +440,7 @@ var K = (function () {
   return {
     STORAGE_KEY: 'caiyipin.data',
     SCHEMA_VERSION: 1,
-    APP_VERSION: '1.0.2',
+    APP_VERSION: '1.0.3',
     MAX_DRAFT: 6,
     MAX_RECORDS: 10,
     MAX_SCHEMES: 20,
@@ -1582,7 +1585,13 @@ VIEWS.itemEdit = function (p) {
 
 function libListHtml(p) {
   var q = U.norm(p.q || ''), cat = p.cat || 'all', tag = p.tag || 'all';
+  var pickMode = !!p.pick;
   var used = M.Library.usedKeys();
+  var mine = {};
+  if (SESSION.schemeId) {
+    M.Item.list(SESSION.schemeId).forEach(function (x) { mine[U.norm(x.name)] = 1; });
+  }
+  var picked = TMP.libPick || {};
   var hit = BUILTIN_LIB.list.filter(function (d) {
     if (cat !== 'all' && d.category !== cat) return false;
     if (tag !== 'all' && d.tags.indexOf(tag) < 0) return false;
@@ -1590,14 +1599,24 @@ function libListHtml(p) {
     return true;
   });
   if (!hit.length) return emptyBox('没有匹配的菜', '换个关键词或清掉筛选试试。', ICO.search);
-  var html = '<div class="hint" style="margin:0 2px 10px">共 ' + hit.length + ' 道</div><div class="list">';
+  var html = '<div class="hint" style="margin:0 2px 10px">共 ' + hit.length + ' 道' +
+    (pickMode ? ' · 已勾 ' + Object.keys(picked).length + ' 道' : '') + '</div><div class="list">';
   hit.forEach(function (d) {
-    var isUsed = !!used[U.norm(d.name)];
-    html += '<div class="row">' +
-      '<div class="row__body"><div class="row__title"><span>' + U.esc(d.name) + '</span></div>' +
-      '<div class="row__sub">' + U.esc(d.category) + ' · ' + U.esc(d.tags.join(' · ')) + '</div></div>' +
-      (isUsed ? '<span class="chip chip--accent">已在方案</span>' : '<span class="chip chip--off">未加入</span>') +
-      '</div>';
+    var k = U.norm(d.name);
+    var isUsed = !!used[k], inMine = !!mine[k], on = pickMode && !!picked[k];
+    var body = '<div class="row__body"><div class="row__title"><span>' + U.esc(d.name) + '</span></div>' +
+      '<div class="row__sub">' + U.esc(d.category) + ' · ' + U.esc(d.tags.join(' · ')) + '</div></div>';
+    if (pickMode) {
+      var badge = inMine ? '<span class="chip chip--accent">已在本方案</span>'
+        : (on ? '<span class="chip chip--new">待加入</span>' : '');
+      html += '<button class="row' + (on ? ' is-on' : '') + (inMine ? ' is-disabled' : '') + '"' +
+        (inMine ? ' disabled' : ' data-act="lib-pick" data-k="' + U.esc(k) + '"') + '>' +
+        '<span class="pickbox">✓</span>' + body + badge + '</button>';
+    } else {
+      html += '<div class="row">' + body +
+        (isUsed ? '<span class="chip chip--accent">已在方案</span>' : '<span class="chip chip--off">未加入</span>') +
+        '</div>';
+    }
   });
   html += '</div>';
   return html;
@@ -1605,7 +1624,15 @@ function libListHtml(p) {
 
 VIEWS.library = function (p) {
   var q = p.q || '', cat = p.cat || 'all', tag = p.tag || 'all';
+  var pickMode = !!p.pick;
+  var picked = TMP.libPick || {};
+  var pickedN = Object.keys(picked).length;
+  var sc = M.Scheme.get(SESSION.schemeId);
   var b = '<div class="page">';
+  if (pickMode) {
+    b += '<div class="hint" style="margin:0 2px 12px">勾选要加入的菜，再点底部「确定加入」。<br>目标方案：<b style="color:var(--ink-2)">' +
+      U.esc(sc ? sc.name : '（未选方案）') + '</b>。同一道菜可在不同方案各存一份。</div>';
+  }
   b += '<div class="searchbar">' + ICO.search +
     '<input class="input" id="lib-q" type="search" value="' + U.esc(q) + '" placeholder="搜菜名，比如 鱼"></div>';
 
@@ -1624,6 +1651,16 @@ VIEWS.library = function (p) {
   b += '</div>';
 
   b += '<div id="lib-list">' + libListHtml(p) + '</div>';
+  if (pickMode) {
+    b += '<div class="cta"><div class="btnrow">' +
+      '<button class="btn btn--block" data-act="lib-pick-cancel">取消选择</button>' +
+      '<button class="btn btn--block" data-act="lib-pick-confirm"' + (pickedN ? '' : ' disabled') + '>确定加入' +
+      (pickedN ? '（' + pickedN + '）' : '') + '</button>' +
+      '</div></div>';
+  } else {
+    b += '<div class="cta"><button class="btn btn--block" data-act="lib-pick-mode"' +
+      (sc ? '' : ' disabled') + '>选择加入至方案</button></div>';
+  }
   b += '</div>';
   return { title: '内置菜库', sub: BUILTIN_LIB.list.length + ' 道 · 离线可查', back: true, body: b, tab: null };
 };
@@ -1653,7 +1690,11 @@ VIEWS.history = function () {
     b += '<button class="btn btn--line btn--block" data-act="history-clear" style="margin-top:16px">清空本方案历史</button>';
   }
   b += '</div>';
-  return { title: '历史', sub: sc.name, back: false, action: null, body: b, tab: 'history' };
+  return {
+    title: '历史', sub: sc.name, back: false,
+    action: { label: '切换', act: 'switch-scheme' },
+    body: b, tab: 'history'
+  };
 };
 
 VIEWS.settings = function () {
@@ -1692,7 +1733,11 @@ VIEWS.settings = function () {
 
   b += '<div class="hint" style="margin-top:18px;text-align:center">全部数据只存在这台设备的浏览器里，不上传、不同步。</div>';
   b += '</div>';
-  return { title: '设置', back: false, body: b, tab: 'settings' };
+  return {
+    title: '设置', sub: M.Scheme.get(SESSION.schemeId) ? M.Scheme.get(SESSION.schemeId).name : '',
+    back: false, action: { label: '切换', act: 'switch-scheme' },
+    body: b, tab: 'settings'
+  };
 };
 
 VIEWS.schemes = function () {
@@ -1975,7 +2020,10 @@ var ACTIONS = {
       var draft = M.Draft.get(SESSION.schemeId);
       var go = function (id) {
         SESSION.schemeId = id;
-        if (ROUTER.top().view === 'meal') ROUTER.replace('meal', { schemeId: id });
+        var cur = ROUTER.top();
+        if (cur && cur.view === 'meal') ROUTER.replace('meal', { schemeId: id });
+        else if (cur && cur.view === 'history') ROUTER.replace('history', {});
+        else if (cur && cur.view === 'settings') ROUTER.replace('settings', {});
         else ROUTER.resetRoot('meal', { schemeId: id });
       };
       if (!draft.items.length) { go(v); return; }
@@ -2038,7 +2086,10 @@ var ACTIONS = {
     if (!SESSION.schemeId) { UI.toast(K.MSG.E_NO_SCHEME); return; }
     ROUTER.push('items', { schemeId: SESSION.schemeId, q: '', tag: 'all' });
   },
-  'go-library': function () { ROUTER.push('library', { q: '', cat: 'all', tag: 'all' }); },
+  'go-library': function () {
+    TMP.libPick = {};
+    ROUTER.push('library', { q: '', cat: 'all', tag: 'all', pick: false });
+  },
   'go-about': function () { ROUTER.push('about'); },
   'go-history': function () {
     if (!SESSION.schemeId) { ROUTER.resetRoot('gate'); return; }
@@ -2204,11 +2255,59 @@ var ACTIONS = {
 
   'lib-cat': function (ds) {
     var p = ROUTER.top().params;
-    ROUTER.replace('library', { q: p.q || '', cat: ds.v, tag: p.tag || 'all' });
+    ROUTER.replace('library', { q: p.q || '', cat: ds.v, tag: p.tag || 'all', pick: !!p.pick });
   },
   'lib-tag': function (ds) {
     var p = ROUTER.top().params;
-    ROUTER.replace('library', { q: p.q || '', cat: p.cat || 'all', tag: ds.v });
+    ROUTER.replace('library', { q: p.q || '', cat: p.cat || 'all', tag: ds.v, pick: !!p.pick });
+  },
+
+  'lib-pick-mode': function () {
+    if (!SESSION.schemeId) { UI.toast(K.MSG.E_NO_SCHEME); return; }
+    TMP.libPick = {};
+    var p = ROUTER.top().params;
+    ROUTER.replace('library', { q: p.q || '', cat: p.cat || 'all', tag: p.tag || 'all', pick: true });
+  },
+  'lib-pick-cancel': function () {
+    TMP.libPick = {};
+    var p = ROUTER.top().params;
+    ROUTER.replace('library', { q: p.q || '', cat: p.cat || 'all', tag: p.tag || 'all', pick: false });
+  },
+  'lib-pick': function (ds) {
+    if (!TMP.libPick) TMP.libPick = {};
+    if (TMP.libPick[ds.k]) delete TMP.libPick[ds.k]; else TMP.libPick[ds.k] = 1;
+    var cur = ROUTER.top(), box = document.getElementById('lib-list');
+    if (box) box.innerHTML = libListHtml(cur.params);
+    var n = Object.keys(TMP.libPick).length;
+    var btn = document.querySelector('[data-act="lib-pick-confirm"]');
+    if (btn) {
+      btn.disabled = !n;
+      btn.textContent = '确定加入' + (n ? '（' + n + '）' : '');
+    }
+  },
+  'lib-pick-confirm': function () {
+    var sid = SESSION.schemeId;
+    if (!sid) { UI.toast(K.MSG.E_NO_SCHEME); return; }
+    var picked = TMP.libPick || {};
+    var keys = Object.keys(picked);
+    if (!keys.length) { UI.toast('先勾几道菜'); return; }
+    var byKey = {};
+    BUILTIN_LIB.list.forEach(function (d) { byKey[U.norm(d.name)] = d; });
+    var ok = 0, fail = 0;
+    keys.forEach(function (k) {
+      var d = byKey[k];
+      if (!d) { fail++; return; }
+      var r = M.Item.create({
+        schemeId: sid, name: d.name, type: 'dish',
+        tags: d.tags.slice(), source: 'builtin'
+      });
+      if (r.ok) ok++; else fail++;
+    });
+    TMP.libPick = {};
+    var p = ROUTER.top().params;
+    ROUTER.replace('library', { q: p.q || '', cat: p.cat || 'all', tag: p.tag || 'all', pick: false });
+    UI.toast(ok ? ('已加入 ' + ok + ' 道' + (fail ? '，' + fail + ' 道未加入' : ''))
+      : '一道都没加上（可能已满或重名）');
   },
 
   'history-clear': function () {
