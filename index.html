@@ -1477,10 +1477,10 @@ VIEWS.random = function (p) {
 
   b += '<div class="cta" style="margin-top:18px">';
   b += '<button class="btn btn--block" data-act="rand-add">加入选餐</button>';
-  b += '<button class="btn btn--ghost btn--block" data-act="rand-again" style="margin-top:10px">随机另一个</button>';
   if (isLib) {
     b += '<button class="btn btn--line btn--block" data-act="rand-save" style="margin-top:10px">同时存入本方案</button>';
   }
+  b += '<button class="btn btn--ghost btn--block" data-act="rand-again" style="margin-top:10px">随机另一个</button>';
   b += '</div>';
   b += '</div>';
   return { title: isLib ? '随机菜库' : '随机本方案', back: true, body: b, tab: null };
