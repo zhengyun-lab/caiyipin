@@ -307,6 +307,7 @@ textarea.input{height:120px; padding:12px 14px; line-height:1.55; resize:vertica
 .rec__item{display:inline-flex; align-items:center; gap:5px; height:27px; padding:0 10px; border-radius:9px; background:var(--surface-2); font-size:12.5px; font-weight:600; color:var(--ink-2)}
 .rec__item i{width:5px; height:5px; border-radius:50%; background:var(--gold); flex:0 0 auto}
 .rec__item.is-custom i{background:var(--accent)}
+.rec__foot{display:flex;justify-content:flex-end;margin-top:9px}
 
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-46%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
@@ -1684,7 +1685,8 @@ VIEWS.history = function () {
         r.items.map(function (x) {
           return '<span class="rec__item' + (x.source === 'builtin' ? '' : ' is-custom') + '"><i></i>' + U.esc(x.name) + '</span>';
         }).join('') +
-        '</div></div>';
+        '</div>' +
+        '<div class="rec__foot"><button class="btn btn--line btn--sm" data-act="history-copy" data-id="' + U.esc(r.id) + '">复制</button></div></div>';
     });
     b += '</div>';
     b += '<button class="btn btn--line btn--block" data-act="history-clear" style="margin-top:16px">清空本方案历史</button>';
@@ -2308,6 +2310,15 @@ var ACTIONS = {
     ROUTER.replace('library', { q: p.q || '', cat: p.cat || 'all', tag: p.tag || 'all', pick: false });
     UI.toast(ok ? ('已加入 ' + ok + ' 道' + (fail ? '，' + fail + ' 道未加入' : ''))
       : '一道都没加上（可能已满或重名）');
+  },
+
+  'history-copy': function (ds) {
+    var r = M.Record.get(ds.id);
+    if (!r || !r.items || !r.items.length) { UI.toast('这条历史没有可复制的条目'); return; }
+    var text = r.items.map(function (x) { return x.name; }).join('、');
+    copyText(text).then(function (ok) {
+      UI.toast(ok ? '已复制' : '复制失败');
+    });
   },
 
   'history-clear': function () {
