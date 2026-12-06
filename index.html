@@ -1671,7 +1671,7 @@ VIEWS.history = function () {
   if (!sc) return VIEWS.gate();
   var recs = M.Record.list(sid);
   var b = '<div class="page page--tight">';
-  b += '<div class="hint" style="margin:0 2px 14px">只保留最近 ' + K.MAX_RECORDS + ' 次，新的进来、最旧的自动清掉。当前方案：<b style="color:var(--ink-2)">' + U.esc(sc.name) + '</b></div>';
+  b += '<div class="hint" style="margin:0 2px 14px">只保留最近 ' + K.MAX_RECORDS + ' 次，新的进来、最旧的自动清掉。</div>';
   if (!recs.length) {
     b += emptyBox('暂无历史记录', '确认一次选餐后，这里会留下记录。', ICO.clock);
   } else {
