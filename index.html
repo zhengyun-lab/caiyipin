@@ -437,7 +437,7 @@ var K = (function () {
   return {
     STORAGE_KEY: 'caiyipin.data',
     SCHEMA_VERSION: 1,
-    APP_VERSION: '1.0.1',
+    APP_VERSION: '1.0.2',
     MAX_DRAFT: 6,
     MAX_RECORDS: 10,
     MAX_SCHEMES: 20,
@@ -1067,7 +1067,10 @@ var ROUTER = (function () {
   }
 
   function replace(view, params) {
-    var s = top() ? top().scroll : 0;
+    var el = screenEl();
+    var s = el ? el.scrollTop : 0;
+    var t = top();
+    if (t) t.scroll = s;
     stack[stack.length - 1] = { view: view, params: params || {}, scroll: s };
     if (usable) { try { history.replaceState({ k: stack.length - 1 }, ''); } catch (e) { usable = false; } }
     painter();
@@ -1272,6 +1275,60 @@ function emptyBox(title, desc, icon) {
     (desc ? '<div class="empty__d">' + desc + '</div>' : '') + '</div>';
 }
 
+function itemHit(it, q, tag) {
+  if (tag && tag !== 'all' && (it.tags || []).indexOf(tag) < 0) return false;
+  if (q && U.norm(it.name).indexOf(q) < 0) return false;
+  return true;
+}
+function itemSearchHtml(id, q, placeholder) {
+  return '<div class="searchbar">' + ICO.search +
+    '<input class="input" id="' + id + '" type="search" value="' + U.esc(q || '') + '" placeholder="' + U.esc(placeholder) + '"></div>';
+}
+function itemTagFiltersHtml(act, tag) {
+  var b = '<div class="filters">';
+  b += '<button class="tag' + ((tag || 'all') === 'all' ? ' is-on' : '') + '" data-act="' + act + '" data-v="all">全部标签</button>';
+  K.TAG_ALL.forEach(function (t) {
+    b += '<button class="tag' + (tag === t ? ' is-on' : '') + '" data-act="' + act + '" data-v="' + U.esc(t) + '">' + U.esc(t) + '</button>';
+  });
+  return b + '</div>';
+}
+function itemHits(sid, p) {
+  var q = U.norm(p.q || ''), tag = p.tag || 'all';
+  return M.Item.list(sid).filter(function (it) { return itemHit(it, q, tag); });
+}
+function itemListHtml(sid, p, kind) {
+  var hit = itemHits(sid, p);
+  if (!hit.length) return emptyBox('没有匹配的条目', '换个关键词或标签试试。', ICO.search);
+  var html = '<div class="hint" style="margin:0 2px 10px">共 ' + hit.length + ' 项</div><div class="list">';
+  var draftKeys = {};
+  if (kind === 'picker') {
+    M.Draft.get(sid).items.forEach(function (x) { draftKeys[U.norm(x.name)] = 1; });
+  }
+  hit.forEach(function (it) {
+    var sub = (it.type === 'shop' ? '店铺' : '菜品') +
+      (it.tags.length ? ' · ' + U.esc(it.tags.join(' · ')) : '');
+    if (kind === 'picker') {
+      var on = p.sel === it.id;
+      html += '<button class="row' + (on ? ' is-on' : '') + (it.enabled ? '' : ' is-off') + '" data-act="pick-one" data-id="' + it.id + '">' +
+        '<span class="row__num mono">' + (on ? '✓' : (it.type === 'shop' ? '店' : '菜')) + '</span>' +
+        '<div class="row__body"><div class="row__title"><span>' + U.esc(it.name) + '</span></div>' +
+        '<div class="row__sub">' + (it.tags.length ? U.esc(it.tags.join(' · ')) : '未打标签') + '</div></div>' +
+        (draftKeys[U.norm(it.name)] ? '<span class="chip chip--accent">已加入</span>' : '') +
+        (it.enabled ? '' : '<span class="chip chip--off">停用</span>') +
+        '</button>';
+    } else {
+      html += '<div class="row' + (it.enabled ? '' : ' is-off') + '">' +
+        '<button data-act="item-edit" data-id="' + it.id + '" style="flex:1 1 auto;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit">' +
+        '<div class="row__title"><span>' + U.esc(it.name) + '</span>' +
+        (it.source === 'builtin' ? '<span class="chip chip--new">菜库</span>' : '') + '</div>' +
+        '<div class="row__sub">' + sub + '</div></button>' +
+        '<button class="switch' + (it.enabled ? ' is-on' : '') + '" data-act="item-toggle" data-id="' + it.id + '" aria-label="启用开关"></button>' +
+        '</div>';
+    }
+  });
+  return html + '</div>';
+}
+
 VIEWS.gate = function () {
   var schemes = M.Scheme.list();
   var b = '<div class="page page--tight">';
@@ -1379,36 +1436,24 @@ VIEWS.meal = function (p) {
 
 VIEWS.picker = function (p) {
   var sid = p.schemeId;
-  var list = M.Item.list(sid);
+  var q = p.q || '', tag = p.tag || 'all';
   var sel = p.sel || null;
-  var draftKeys = {};
-  M.Draft.get(sid).items.forEach(function (x) { draftKeys[U.norm(x.name)] = 1; });
-
-  var b = '<div class="page">';
-  if (!list.length) {
-    b += emptyBox('这个方案还没有条目', '先去「管理条目」添加几个常吃的，<br>或者直接用内置菜库随机。', ICO.list);
-    b += '<button class="btn btn--block" data-act="go-items">去添加条目</button>';
-    b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:10px">返回</button>';
-    return { title: '手动选', back: true, body: b, tab: null };
+  if (!M.Item.list(sid).length) {
+    var e = '<div class="page">' +
+      emptyBox('这个方案还没有条目', '先去「管理条目」添加几个常吃的，<br>或者直接用内置菜库随机。', ICO.list) +
+      '<button class="btn btn--block" data-act="go-items">去添加条目</button>' +
+      '<button class="btn btn--line btn--block" data-act="back" style="margin-top:10px">返回</button>' +
+      '</div>';
+    return { title: '手动选', back: true, body: e, tab: null };
   }
-  b += '<div class="hint" style="margin:0 2px 12px">点一个条目，再点下方「加入选餐」。</div>';
-  b += '<div class="list">';
-  list.forEach(function (it) {
-    var inDraft = draftKeys[U.norm(it.name)];
-    var on = sel === it.id;
-    b += '<button class="row' + (on ? ' is-on' : '') + (it.enabled ? '' : ' is-off') + '" data-act="pick-one" data-id="' + it.id + '">' +
-      '<span class="row__num mono">' + (on ? '✓' : (it.type === 'shop' ? '店' : '菜')) + '</span>' +
-      '<div class="row__body">' +
-      '<div class="row__title"><span>' + U.esc(it.name) + '</span></div>' +
-      '<div class="row__sub">' + (it.tags.length ? U.esc(it.tags.join(' · ')) : '未打标签') + '</div>' +
-      '</div>' +
-      (inDraft ? '<span class="chip chip--accent">已加入</span>' : '') +
-      (it.enabled ? '' : '<span class="chip chip--off">停用</span>') +
-      '</button>';
-  });
-  b += '</div>';
+  var b = '<div class="page">';
+  b += '<div class="hint" style="margin:0 2px 10px">点一个条目，再点下方「加入选餐」。</div>';
+  b += itemSearchHtml('picker-q', q, '搜条目名');
+  b += itemTagFiltersHtml('picker-tag', tag);
+  b += '<div id="picker-list">' + itemListHtml(sid, p, 'picker') + '</div>';
+  var selVisible = !!sel && itemHits(sid, p).some(function (it) { return it.id === sel; });
   b += '<div class="cta">' +
-    '<button class="btn btn--block" data-act="picker-add"' + (sel ? '' : ' disabled') + '>加入选餐</button>' +
+    '<button class="btn btn--block" data-act="picker-add"' + (selVisible ? '' : ' disabled') + '>加入选餐</button>' +
     '</div>';
   b += '</div>';
   return { title: '手动选', sub: '点选后加入', back: true, body: b, tab: null };
@@ -1469,29 +1514,18 @@ VIEWS.result = function (p) {
 VIEWS.items = function (p) {
   var sid = p.schemeId;
   var sc = M.Scheme.get(sid);
-  var list = M.Item.list(sid);
+  var q = p.q || '', tag = p.tag || 'all';
   var b = '<div class="page">';
-  b += '<div class="hint" style="margin:0 2px 12px">停用的条目不会出现在「随机本方案」里，但仍可手动选择。</div>';
-  if (!list.length) {
+  b += '<div class="hint" style="margin:0 2px 10px">停用的条目不会出现在「随机本方案」里，但仍可手动选择。</div>';
+  if (!M.Item.list(sid).length) {
     b += emptyBox('还没有条目', '把常吃的加进来，随机才有东西可抽。', ICO.list);
   } else {
-    b += '<div class="list">';
-    list.forEach(function (it) {
-      b += '<div class="row' + (it.enabled ? '' : ' is-off') + '">' +
-        '<button data-act="item-edit" data-id="' + it.id + '" style="flex:1 1 auto;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit">' +
-        '<div class="row__title"><span>' + U.esc(it.name) + '</span>' +
-        (it.source === 'builtin' ? '<span class="chip chip--new">菜库</span>' : '') + '</div>' +
-        '<div class="row__sub">' + (it.type === 'shop' ? '店铺' : '菜品') +
-        (it.tags.length ? ' · ' + U.esc(it.tags.join(' · ')) : '') + '</div>' +
-        '</button>' +
-        '<button class="switch' + (it.enabled ? ' is-on' : '') + '" data-act="item-toggle" data-id="' + it.id + '" aria-label="启用开关"></button>' +
-        '</div>';
-    });
-    b += '</div>';
+    b += itemSearchHtml('items-q', q, '搜条目名');
+    b += itemTagFiltersHtml('items-tag', tag);
+    b += '<div id="items-list">' + itemListHtml(sid, p, 'items') + '</div>';
   }
-  b += '<div class="btnrow" style="margin-top:16px">' +
-    '<button class="btn" data-act="item-new">新增条目</button>' +
-    '<button class="btn btn--ghost" data-act="back">返回</button>' +
+  b += '<div class="cta">' +
+    '<button class="btn btn--block" data-act="item-new">新增条目</button>' +
     '</div>';
   b += '</div>';
   return { title: '条目管理', sub: sc ? sc.name : '', back: true, body: b, tab: null };
@@ -1678,8 +1712,9 @@ VIEWS.schemes = function () {
       '</div></div>';
   });
   b += '</div>';
-  b += '<button class="btn btn--block" data-act="scheme-new" style="margin-top:16px">新建方案</button>';
-  b += '<button class="btn btn--line btn--block" data-act="back" style="margin-top:10px">返回</button>';
+  b += '<div class="cta">' +
+    '<button class="btn btn--block" data-act="scheme-new">新建方案</button>' +
+    '</div>';
   b += '</div>';
   return { title: '方案管理', back: true, body: b, tab: null };
 };
@@ -2001,7 +2036,7 @@ var ACTIONS = {
   'go-schemes': function () { ROUTER.push('schemes'); },
   'go-items': function () {
     if (!SESSION.schemeId) { UI.toast(K.MSG.E_NO_SCHEME); return; }
-    ROUTER.push('items', { schemeId: SESSION.schemeId });
+    ROUTER.push('items', { schemeId: SESSION.schemeId, q: '', tag: 'all' });
   },
   'go-library': function () { ROUTER.push('library', { q: '', cat: 'all', tag: 'all' }); },
   'go-about': function () { ROUTER.push('about'); },
@@ -2012,10 +2047,25 @@ var ACTIONS = {
   'backup-open': function () { ROUTER.push('backup'); },
 
   'go-picker': function () {
-    ROUTER.push('picker', { schemeId: SESSION.schemeId, sel: null });
+    ROUTER.push('picker', { schemeId: SESSION.schemeId, sel: null, q: '', tag: 'all' });
   },
   'pick-one': function (ds) {
-    ROUTER.replace('picker', { schemeId: SESSION.schemeId, sel: ds.id });
+    var p = ROUTER.top().params;
+    ROUTER.replace('picker', {
+      schemeId: SESSION.schemeId, sel: ds.id,
+      q: p.q || '', tag: p.tag || 'all'
+    });
+  },
+  'picker-tag': function (ds) {
+    var p = ROUTER.top().params;
+    ROUTER.replace('picker', {
+      schemeId: SESSION.schemeId, sel: p.sel || null,
+      q: p.q || '', tag: ds.v
+    });
+  },
+  'items-tag': function (ds) {
+    var p = ROUTER.top().params;
+    ROUTER.replace('items', { schemeId: SESSION.schemeId, q: p.q || '', tag: ds.v });
   },
   'picker-add': function () {
     var p = ROUTER.top().params;
@@ -2309,12 +2359,24 @@ document.addEventListener('click', function (e) {
 });
 
 document.addEventListener('input', function (e) {
-  if (e.target.id !== 'lib-q') return;
+  var id = e.target.id;
+  if (id !== 'lib-q' && id !== 'picker-q' && id !== 'items-q') return;
   var cur = ROUTER.top();
-  if (!cur || cur.view !== 'library') return;
+  if (!cur) return;
+  var view = id === 'lib-q' ? 'library' : (id === 'picker-q' ? 'picker' : 'items');
+  if (cur.view !== view) return;
   cur.params.q = e.target.value;
-  var box = document.getElementById('lib-list');
-  if (box) box.innerHTML = libListHtml(cur.params);
+  var box = document.getElementById(view === 'library' ? 'lib-list' : view + '-list');
+  if (!box) return;
+  box.innerHTML = view === 'library'
+    ? libListHtml(cur.params)
+    : itemListHtml(cur.params.schemeId, cur.params, view);
+  if (view === 'picker') {
+    var btn = document.querySelector('#screen [data-act="picker-add"]');
+    var sel = cur.params.sel || null;
+    var visible = !!sel && itemHits(cur.params.schemeId, cur.params).some(function (it) { return it.id === sel; });
+    if (btn) btn.disabled = !visible;
+  }
 });
 
 document.addEventListener('change', function (e) {

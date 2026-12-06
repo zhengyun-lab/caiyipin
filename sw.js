@@ -2,7 +2,7 @@
    策略：导航请求 network-first（2.5s 超时回退缓存），静态资源 cache-first + 后台更新。
    因为全部代码都在 index.html 里，导航必须优先取网络，否则发版后长期吃旧版。
    发版时只改下面的 VERSION。 */
-var VERSION = '1.0.1';
+var VERSION = '1.0.2';
 var CACHE = 'caiyipin-' + VERSION;
 var SHELL = [
   './',
